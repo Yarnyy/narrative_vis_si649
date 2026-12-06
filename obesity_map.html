@@ -536,7 +536,12 @@ thead th {
 #map-table th:nth-child(2), #map-table td:nth-child(2) { text-align: left; }
 #map-table th button.sort-heading { justify-content: center; }
 #map-table th:nth-child(2) button.sort-heading { justify-content: flex-start; }
-.gap-definition { margin: 8px 0 0; line-height: 1.45; }
+.gap-help { position: relative; display: inline-block; margin-left: 4px; vertical-align: middle; }
+.gap-help summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 700; }
+.gap-help summary::-webkit-details-marker { display: none; }
+.gap-help summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.gap-help-popup { position: absolute; z-index: 20; left: 0; top: 23px; width: min(230px, 60vw); padding: 10px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 3px 12px #122a2922; font-size: 12px; font-weight: 400; line-height: 1.5; }
+.gap-help:not([open]) .gap-help-popup { display: none; }
 tbody tr.selected > * {
   background: #e8efe5;
 }
@@ -821,7 +826,7 @@ thead th.sorted {
           <span class="label">This state by household income</span>
           <div class="meters" id="map-meters"></div>
           <div class="meter gap-meter" id="gap-meter">
-            <div class="meter-head"><span class="meter-name">Income gap (pp)</span><strong class="meter-value" id="map-gap-value"></strong></div>
+            <div class="meter-head"><div class="meter-name">Income gap (pp)<details class="gap-help"><summary aria-label="What does income gap mean?">?</summary><div class="gap-help-popup">Income gap (pp) = obesity prevalence under $15,000 minus prevalence at $75,000 or more. Positive means higher prevalence among lower-income adults; negative means higher prevalence among higher-income adults. (pp = percentage points.)</div></details></div><strong class="meter-value" id="map-gap-value"></strong></div>
             <div class="meter-track" id="gap-track"><div class="meter-fill" id="gap-fill"></div><div class="gap-zero"></div><div class="meter-tick" id="gap-tick"></div></div>
             <div class="gap-axis"><span id="gap-axis-low"></span><span>0</span><span id="gap-axis-high"></span></div>
             <p class="tiny gap-national-label" id="gap-national-label"></p>
@@ -835,7 +840,7 @@ thead th.sorted {
       <summary>Read all 50 state estimates as a table</summary>
     
       <div class="table-scroll"><table id="map-table"><caption class="sr" id="map-table-caption"></caption><thead></thead><tbody></tbody></table></div>
-      <p class="tiny gap-definition">Income gap (pp) = obesity prevalence under $15,000 minus prevalence at $75,000 or more. Positive means higher prevalence among lower-income adults; negative means higher prevalence among higher-income adults.</p>
+      
     </details>
   </section>
 
@@ -1424,5 +1429,15 @@ view.state = ranking(view.year, view.metric)[0]?.state.code ?? states[0].code;
 setYear(view.year);
 
 })().catch(error => { console.error(error); const message = document.createElement("p"); message.setAttribute("role","alert"); message.textContent = "Unable to load survey data. Open this page through GitHub Pages or a local HTTP server."; document.body.prepend(message); });</script>
+<script>
+document.addEventListener("click", event => {
+  const help = document.querySelector(".gap-help");
+  if (help && !help.contains(event.target)) help.open = false;
+});
+document.addEventListener("keydown", event => {
+  const help = document.querySelector(".gap-help");
+  if (event.key === "Escape" && help?.open) { help.open = false; help.querySelector("summary").focus(); }
+});
+</script>
 </body>
 </html>
