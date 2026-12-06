@@ -539,6 +539,12 @@ thead th:not(:nth-child(-n + 2)) {
 tbody tr.selected > * {
   background: #e8efe5;
 }
+thead th button.sort-heading { display: inline-flex; align-items: center; gap: 5px; width: 100%; justify-content: inherit; text-decoration: none !important; font-size: inherit !important; color: inherit !important; padding: 3px 0 !important; }
+thead th button.sort-heading:hover { text-decoration: underline !important; }
+.sort-arrow { opacity: .75; font-size: 11px; }
+.map-legend-note { text-align: center; margin-top: 5px; }
+#map-gap { font-weight: 700; margin-bottom: 3px; }
+#map-national-gap, #map-gap-comparison { margin-top: 3px; }
 thead th.sorted {
   color: var(--ink);
   box-shadow: inset 0 -2px 0 var(--teal);
@@ -752,11 +758,15 @@ thead th.sorted {
 
   <section class="plate" id="map-dashboard" aria-labelledby="map-heading">
     <div class="figure-head">
-      <h2 id="map-heading">Adult obesity by state, <span id="map-title-year"></span></h2>
-      <p>Share of adults age 18 and older with obesity <span aria-hidden="true">·</span> <span id="map-title-group"></span></p>
+      <h2 id="map-heading"><span id="map-title-metric">Adult obesity by state</span>, <span id="map-title-year"></span></h2>
+      <p id="map-title-group">Share of adults age 18 and older with obesity</p>
     </div>
 
     <div class="controls">
+      <fieldset class="year-control">
+        <legend>Map measure</legend>
+        <div class="year-buttons" id="map-mode"><button type="button" data-metric="overall" aria-pressed="true">Overall obesity</button><button type="button" data-metric="gap" aria-pressed="false">Income obesity gap</button></div>
+      </fieldset>
       <fieldset class="year-control">
         <legend>Survey year</legend>
         <div class="year-buttons" id="map-year"></div>
@@ -770,12 +780,12 @@ thead th.sorted {
         <p class="tile-note" id="tile-national-note"></p>
       </div>
       <div class="tile">
-        <span class="label">Highest state</span>
+        <span class="label" id="tile-high-label">Highest state</span>
         <div class="tile-value" id="tile-high"></div>
         <div class="leader-buttons" id="tile-high-states"></div>
       </div>
       <div class="tile">
-        <span class="label">Lowest state</span>
+        <span class="label" id="tile-low-label">Lowest state</span>
         <div class="tile-value" id="tile-low"></div>
         <div class="leader-buttons" id="tile-low-states"></div>
       </div>
@@ -791,6 +801,7 @@ thead th.sorted {
         <div class="map-column">
           <svg id="map-svg" viewBox="-58 0 1056 620" role="img" aria-label="Map of state obesity estimates. Use Find a state or the table for exact values."></svg>
           <div class="map-legend" id="map-legend" role="group" aria-label="Map color key"></div>
+          <p class="tiny map-legend-note" id="map-legend-note"></p>
         </div>
         <aside class="map-detail" aria-label="Selected state">
           <div id="map-readout" aria-live="polite">
@@ -805,6 +816,8 @@ thead th.sorted {
           <span class="label">This state by household income</span>
           <div class="meters" id="map-meters"></div>
           <p class="muted" id="map-gap"></p>
+          <p class="tiny" id="map-national-gap"></p>
+          <p class="tiny" id="map-gap-comparison"></p>
           <p class="tiny meter-key"><span><i class="key-bar"></i>State</span><span><i class="key-tick"></i>National estimate</span></p>
         </aside>
       </div>
@@ -812,6 +825,7 @@ thead th.sorted {
 
     <details class="table-disclosure">
       <summary>Read all 50 state estimates as a table</summary>
+      <p class="tiny" style="margin-top:6px">Select any column heading to sort; select it again to reverse the order. Rank refers to the active map measure. Income gap = under $15,000 minus $75,000 or more (percentage points).</p>
       <div class="table-scroll"><table id="map-table"><caption class="sr" id="map-table-caption"></caption><thead></thead><tbody></tbody></table></div>
     </details>
   </section>
@@ -852,7 +866,10 @@ const estimates = d3.index(
 );
 
 // Everything the reader can change lives in this one object.
-const view = { year: d3.max(years), metric: groups[0].key, state: null };
+const view = { year: d3.max(years), metric: groups[0].key, state: null, sortKey: "rank", sortDirection: "asc" };
+const gapColors = ["#b35806", "#f1a340", "#f4f2e9", "#80bda1", "#17654f"];
+const gapLabels = ["Below −5 pp", "−5 to below −1 pp", "−1 to +1 pp", "Above +1 to +5 pp", "Above +5 pp"];
+const gapColor = (v) => gapColors[v < -5 ? 0 : v < -1 ? 1 : v <= 1 ? 2 : v <= 5 ? 3 : 4];
 
 // The class breaks and colors come from Python, so the legend matches the analysis.
 // A value equal to a break takes the higher class.
@@ -870,7 +887,14 @@ const hasValue = (row) => !!row && Number.isFinite(row.value);
 const pct = (value) => (Number.isFinite(value) ? one(value) + "%" : "N/A");
 const signed = (value) => (value > 0 ? "+" : value < 0 ? "−" : "") + one(Math.abs(value));
 const stateName = (code) => statesByCode.get(code)?.name || code;
-const groupLabel = (key) => groupsByKey.get(key)?.label || key;
+const groupLabel = (key) => key === "gap" ? "Income obesity gap" : (groupsByKey.get(key)?.label || key);
+const formatMetric = (value) => Number.isFinite(value) ? (view.metric === "gap" ? signed(value) + " pp" : pct(value)) : "N/A";
+const gapMeaning = (gap) => gap === null ? "Gap unavailable" : gap === 0 ? "Equal estimated prevalence" : gap > 0 ? "Higher prevalence among lower-income adults" : "Higher prevalence among higher-income adults";
+function metricRow(year, place, metric) {
+  if (metric !== "gap") return lookup(year, place, metric);
+  const value = incomeGap(year, place);
+  return value === null ? null : {value};
+}
 const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 const ciText = (row) =>
   Number.isFinite(row?.lo) && Number.isFinite(row?.hi)
@@ -893,7 +917,7 @@ function optionList(node, pairs) {
 // Tied states share a rank: 1, 1, 3.
 function ranking(year, metric) {
   const list = states
-    .map((state) => ({ state, row: lookup(year, state.code, metric) }))
+    .map((state) => ({ state, row: metricRow(year, state.code, metric) }))
     .filter((d) => hasValue(d.row))
     .sort(
       (a, b) => d3.descending(a.row.value, b.row.value) || d3.ascending(a.state.name, b.state.name),
@@ -982,11 +1006,11 @@ pattern.append("rect").attr("width", 8).attr("height", 8).attr("fill", "#f3f2e9"
 pattern.append("line").attr("y2", 8).attr("stroke", "#9daaa1").attr("stroke-width", 2.1);
 
 function mapEstimate(f) {
-  return lookup(view.year, f.code, view.metric);
+  return metricRow(view.year, f.code, view.metric);
 }
 function mapFill(f) {
   const row = mapEstimate(f);
-  return hasValue(row) ? mapColor(row.value) : "url(#missing-state)";
+  return hasValue(row) ? (view.metric === "gap" ? gapColor(row.value) : mapColor(row.value)) : "url(#missing-state)";
 }
 
 // One path per state, filled for the opening view. renderMap recolors them later.
@@ -1047,18 +1071,22 @@ const missingLabels = stateLabels
   .attr("text-anchor", (f) => (calloutY.has(f.code) ? "start" : null))
   .text("N/A");
 
-// Legend: one swatch per class, then the hatch.
-const legend = d3
-  .select("#map-legend")
-  .selectAll("span")
-  .data([...classLabels, "No estimate (N/A)"])
-  .join("span");
-legend
-  .append("i")
-  .attr("aria-hidden", "true")
-  .attr("class", (d, i) => (i === survey.colors.length ? "hatch" : null))
-  .style("background-color", (d, i) => survey.colors[i] || null);
-legend.append("span").text((d) => d);
+// Rebuild the key when the active map measure changes.
+function renderLegend() {
+  const isGap = view.metric === "gap";
+  const colors = isGap ? gapColors : survey.colors;
+  const labels = isGap ? gapLabels : classLabels;
+  const legend = d3.select("#map-legend").selectAll("span.legend-item")
+    .data([...labels, "No estimate (N/A)"]).join("span").attr("class", "legend-item");
+  legend.selectAll("i").data((d,i) => [i]).join("i")
+    .attr("aria-hidden", "true")
+    .attr("class", i => i === colors.length ? "hatch" : null)
+    .style("background-color", i => colors[i] || null);
+  legend.selectAll("span").data(d => [d]).join("span").text(d => d);
+  id("map-legend-note").textContent = isGap
+    ? "Orange: higher-income adults have higher obesity prevalence. Green: lower-income adults have higher prevalence. Neutral: difference within 1 percentage point (pp)."
+    : "Fixed obesity prevalence classes across all survey years.";
+}
 
 // Tooltip content, as the sketch asks: the state's name and its income groups.
 function mapTip(f) {
@@ -1072,13 +1100,13 @@ function mapTip(f) {
     };
   });
   const gap = incomeGap(view.year, f.code);
-  if (gap !== null) rows.push({ label: "Income gap", value: signed(gap) + " pts" });
+  rows.push({ label: "Income gap", value: gap === null ? "N/A" : signed(gap) + " pp", current: view.metric === "gap", color: gap === null ? null : gapColor(gap) });
   const shown = mapEstimate(f);
   return {
     title: stateName(f.code) + " · " + view.year,
     rows,
-    note: hasValue(shown)
-      ? groupLabel(view.metric) + ": 95% CI " + ciText(shown) + ", sample size " + nText(shown)
+    note: view.metric === "gap" ? gapMeaning(gap) + " · National gap: " + (incomeGap(view.year, NATION) === null ? "N/A" : signed(incomeGap(view.year, NATION)) + " pp") : hasValue(shown)
+      ? "95% confidence interval: " + ciText(shown) + " · Survey respondents: " + nText(shown)
       : "No published estimate for " + lower(groupLabel(view.metric)) + " in " + view.year,
   };
 }
@@ -1106,10 +1134,12 @@ for (const targets of [mapMarks, stateLabels]) {
 function renderMap() {
   const group = groupLabel(view.metric);
   id("map-title-year").textContent = view.year;
-  id("map-title-group").textContent = group;
+  id("map-title-metric").textContent = view.metric === "gap" ? "Income gap in adult obesity by state" : "Adult obesity by state";
+  id("map-title-group").textContent = view.metric === "gap" ? "Obesity prevalence under $15,000 minus $75,000 or more (percentage points)" : "Share of adults age 18 and older with obesity · " + group;
+  renderLegend();
   mapSvg.attr(
     "aria-label",
-    `Map of adult obesity by state in ${view.year}. ${group}. Use Find a state or the table for exact values.`,
+    `Map of ${group} by state in ${view.year}. Use the table for exact values.`,
   );
   // Fade to the new classes so a change of year is easy to follow.
   mapMarks.transition().duration(fadeMs).attr("fill", mapFill);
@@ -1129,7 +1159,7 @@ function ordinal(n) {
 
 // Tiles: the national estimate, the highest and lowest state, and the reporting count.
 function fillLeaders(valueId, buttonsId, entries) {
-  id(valueId).textContent = entries.length ? pct(entries[0].row.value) : "N/A";
+  id(valueId).textContent = entries.length ? formatMetric(entries[0].row.value) : "N/A";
   d3.select("#" + buttonsId)
     .selectAll("button")
     .data(entries, (d) => d.state.code)
@@ -1139,9 +1169,9 @@ function fillLeaders(valueId, buttonsId, entries) {
     .on("click", (event, d) => selectState(d.state.code));
 }
 function renderTiles(list) {
-  const national = lookup(view.year, NATION, view.metric);
+  const national = metricRow(view.year, NATION, view.metric);
   const previousYear = years[years.indexOf(view.year) - 1];
-  const before = lookup(previousYear, NATION, view.metric);
+  const before = metricRow(previousYear, NATION, view.metric);
   let note = previousYear === undefined ? "First survey year in the file" : "";
   if (hasValue(national) && hasValue(before)) {
     const change = roundedGap(national.value, before.value);
@@ -1150,7 +1180,9 @@ function renderTiles(list) {
         ? "Unchanged from " + previousYear
         : (change > 0 ? "Up " : "Down ") + one(Math.abs(change)) + " pts from " + previousYear;
   }
-  id("tile-national").textContent = pct(national?.value);
+  id("tile-national").textContent = formatMetric(national?.value);
+  id("tile-high-label").textContent = view.metric === "gap" ? "Highest signed gap" : "Highest state";
+  id("tile-low-label").textContent = view.metric === "gap" ? "Lowest signed gap" : "Lowest state";
   id("tile-national-note").textContent = note;
 
   // Every state tied for the maximum, or the minimum, is listed.
@@ -1175,15 +1207,17 @@ function rankText(place, list) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 function renderDetail(list) {
-  const row = lookup(view.year, view.state, view.metric);
+  const row = metricRow(view.year, view.state, view.metric);
   const place = list.find((d) => d.state.code === view.state);
   id("map-place").textContent = stateName(view.state);
-  id("map-value").textContent = hasValue(row) ? pct(row.value) : "No estimate";
+  id("map-value").textContent = hasValue(row) ? formatMetric(row.value) : "No estimate";
   id("map-value").classList.toggle("unavailable", !hasValue(row));
   id("map-context").textContent = groupLabel(view.metric) + " · " + view.year;
-  id("map-ci").textContent = hasValue(row)
-    ? "95% CI " + ciText(row) + " · sample size " + nText(row)
-    : "The CDC published no estimate for this state, year and population.";
+  id("map-ci").textContent = view.metric === "gap"
+    ? (hasValue(row) ? gapMeaning(row.value) + ". Difference of two survey estimates; no confidence interval calculated for the gap." : "Both income estimates are required to calculate the gap.")
+    : hasValue(row)
+      ? "95% confidence interval: " + ciText(row) + " · Survey respondents: " + nText(row)
+      : "The CDC published no estimate for this state, year and population.";
   id("map-rank").textContent = place ? rankText(place, list) : "";
 
   // Bars run from 0 to 100% of adults. The tick marks the national estimate.
@@ -1221,31 +1255,54 @@ function renderDetail(list) {
     .attr("title", (d) => stateName(view.state) + " " + pct(d.row?.value) + " · National " + pct(d.national?.value));
 
   const gap = incomeGap(view.year, view.state);
-  id("map-gap").textContent = gap === null ? "Income gap unavailable" : "Income gap " + signed(gap) + " pts";
+  id("map-gap").textContent = gap === null ? "State income gap unavailable" : "State income gap: " + signed(gap) + " pp";
+  const nationalGap = incomeGap(view.year, NATION);
+  id("map-national-gap").textContent = "National income gap: " + (nationalGap === null ? "N/A" : signed(nationalGap) + " pp");
+  const difference = gap === null || nationalGap === null ? null : roundedGap(gap, nationalGap);
+  id("map-gap-comparison").textContent = difference === null ? "Comparison unavailable" : difference === 0 ? "Same signed gap as the national estimate." : one(Math.abs(difference)) + " percentage points " + (difference > 0 ? "above" : "below") + " the national gap.";
+  id("map-gap").style.color = gap === null ? "" : gap > 1 ? "#17654f" : gap < -1 ? "#9b4d06" : "";
 }
 
 // Table view: every state, in the order of the population on the map.
 function renderTable(list) {
   const ranked = new Map(list.map((d) => [d.state.code, d]));
-  const rows = [...list.map((d) => d.state), ...states.filter((state) => !ranked.has(state.code))];
   const columns = [
-    { title: "Rank" },
-    { title: "State" },
+    { title: "Rank", key: "rank" },
+    { title: "State", key: "state" },
     ...groups.map((group) => ({ title: group.label + " (%)", key: group.key })),
-    { title: "Income gap (pts)" },
+    { title: "Income gap (pp)", key: "gap" },
   ];
-  id("map-table-caption").textContent =
-    "State estimates for " + view.year + ", ranked by " + lower(groupLabel(view.metric));
-  d3.select("#map-table thead")
-    .selectAll("tr")
-    .data([columns])
-    .join("tr")
-    .selectAll("th")
-    .data((d) => d)
-    .join("th")
-    .attr("scope", "col")
-    .classed("sorted", (d) => d.key === view.metric)
-    .text((d) => d.title);
+  function sortValue(state, key) {
+    if (key === "rank") return ranked.get(state.code)?.rank ?? null;
+    if (key === "state") return state.name;
+    if (key === "gap") return incomeGap(view.year, state.code);
+    return lookup(view.year, state.code, key)?.value ?? null;
+  }
+  const rows = [...states].sort((a,b) => {
+    const av = sortValue(a, view.sortKey), bv = sortValue(b, view.sortKey);
+    const missingA = av == null || (typeof av === "number" && !Number.isFinite(av));
+    const missingB = bv == null || (typeof bv === "number" && !Number.isFinite(bv));
+    if (missingA !== missingB) return missingA ? 1 : -1;
+    const cmp = missingA ? 0 : (view.sortDirection === "asc" ? d3.ascending(av,bv) : d3.descending(av,bv));
+    return cmp || d3.ascending(a.name,b.name);
+  });
+  id("map-table-caption").textContent = "State estimates for " + view.year + ". Rank by " + lower(groupLabel(view.metric)) + ". Sorted by " + columns.find(c => c.key === view.sortKey).title + ", " + (view.sortDirection === "asc" ? "ascending" : "descending") + ".";
+  const headers = d3.select("#map-table thead").selectAll("tr").data([columns]).join("tr")
+    .selectAll("th").data(d => d, d => d.key).join("th").attr("scope","col")
+    .classed("sorted", d => d.key === view.sortKey)
+    .attr("aria-sort", d => d.key === view.sortKey ? (view.sortDirection === "asc" ? "ascending" : "descending") : "none");
+  const buttons = headers.selectAll("button").data(d => [d]).join("button")
+    .attr("type","button").attr("class","sort-heading")
+    .attr("aria-label", d => "Sort by " + d.title + (d.key === view.sortKey ? (view.sortDirection === "asc" ? " descending" : " ascending") : ""))
+    .on("click", (event,d) => {
+      if (view.sortKey === d.key) view.sortDirection = view.sortDirection === "asc" ? "desc" : "asc";
+      else { view.sortKey = d.key; view.sortDirection = d.key === "rank" || d.key === "state" ? "asc" : "desc"; }
+      renderTable(list);
+    });
+  buttons.selectAll("span.sort-title").data(d => [d]).join("span").attr("class","sort-title").text(d => d.title);
+  buttons.selectAll("span.sort-arrow").data(d => [d]).join("span").attr("class","sort-arrow").attr("aria-hidden","true")
+    .text(d => d.key === view.sortKey ? (view.sortDirection === "asc" ? "▲" : "▼") : "↕");
+
 
   // Rows are created once and reordered, so a focused state button keeps its focus.
   const tableRows = d3
@@ -1297,6 +1354,15 @@ function selectState(code) {
   view.state = code;
   render();
 }
+
+// Switch map measure without changing selected state or survey year.
+const modeButtons = d3.select("#map-mode").selectAll("button");
+modeButtons.on("click", function() {
+  view.metric = this.dataset.metric;
+  modeButtons.attr("aria-pressed", function() { return String(this.dataset.metric === view.metric); });
+  view.sortKey = "rank"; view.sortDirection = "asc";
+  render();
+});
 
 // One button per survey year. Clicking a button shows that year.
 const yearButtons = d3
