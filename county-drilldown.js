@@ -159,7 +159,11 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     $("county-select").replaceChildren();choose(null);d3.select("#county-svg").selectAll("*").remove();renderLegend();
     const data=await load(state);if(token!==request)return;
     countyRows=data.rows;geometry=data.geo;warning=data.warning;
-    $("county-status").textContent=countyRows.length+" counties / county equivalents · "+countyRows.filter(d=>Number.isFinite(d.obesity)&&Number.isFinite(d.income)).length+" with both map measures"+(warning?" · "+warning+".":"");
+    const pairedCount=countyRows.filter(d=>Number.isFinite(d.obesity)&&Number.isFinite(d.income)).length;
+    const missingObesity=countyRows.length>0&&!countyRows.some(d=>Number.isFinite(d.obesity));
+    const noRelease=missingObesity&&["KY","PA"].includes(code);
+    if(noRelease && mode!=="income"){mode="income";$("county-mode").value=mode;renderLegend();}
+    $("county-status").textContent=countyRows.length+" counties / county equivalents · "+pairedCount+" with both map measures"+(noRelease?" · CDC did not publish 2023 obesity estimates for this state; income remains available.":"")+(warning?" · "+warning+".":"");
     if(!countyRows.length){$("county-status").textContent="County data could not load. Return to the national map or choose another state. "+warning;return;}
     d3.select("#county-select").selectAll("option").data(countyRows).join("option").attr("value",d=>d.id).text(d=>d.name);
     renderCountyMap();
