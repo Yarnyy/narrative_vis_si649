@@ -536,12 +536,16 @@ thead th {
 #map-table th:nth-child(2), #map-table td:nth-child(2) { text-align: left; }
 #map-table th button.sort-heading { justify-content: center; }
 #map-table th:nth-child(2) button.sort-heading { justify-content: flex-start; }
-.gap-help { position: relative; display: inline-block; margin-left: 4px; vertical-align: middle; }
-.gap-help summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 700; }
-.gap-help summary::-webkit-details-marker { display: none; }
-.gap-help summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
-.gap-help-popup { position: absolute; z-index: 20; left: 0; top: 23px; width: min(230px, 60vw); padding: 10px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 3px 12px #122a2922; font-size: 12px; font-weight: 400; line-height: 1.5; }
-.gap-help:not([open]) .gap-help-popup { display: none; }
+.gap-help-value { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+button.gap-help-trigger { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: var(--sub); font: 700 12px/1 var(--sans); cursor: pointer; }
+button.gap-help-trigger:focus-visible, button.gap-help-close:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#gap-help-dialog { box-sizing: border-box; position: fixed; inset: 0; margin: auto; width: min(390px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); box-shadow: 0 12px 40px #122a2940; font: 400 14px/1.55 var(--sans); }
+#gap-help-dialog::backdrop { background: rgba(20,35,30,.38); }
+.gap-help-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+.gap-help-dialog-head h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+button.gap-help-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: #edf1ee; color: var(--ink); font: 400 23px/1 var(--sans); cursor: pointer; }
+#gap-help-dialog p { margin: 9px 0 0; }
+
 tbody tr.selected > * {
   background: #e8efe5;
 }
@@ -826,7 +830,7 @@ thead th.sorted {
           <span class="label">This state by household income</span>
           <div class="meters" id="map-meters"></div>
           <div class="meter gap-meter" id="gap-meter">
-            <div class="meter-head"><div class="meter-name">Income gap (pp)<details class="gap-help"><summary aria-label="What does income gap mean?">?</summary><div class="gap-help-popup">Income gap (pp) = obesity prevalence under $15,000 minus prevalence at $75,000 or more. Positive means higher prevalence among lower-income adults; negative means higher prevalence among higher-income adults. (pp = percentage points.)</div></details></div><strong class="meter-value" id="map-gap-value"></strong></div>
+            <div class="meter-head"><div class="meter-name">Income gap (pp)</div><div class="gap-help-value"><strong class="meter-value" id="map-gap-value"></strong><button class="gap-help-trigger" type="button" aria-label="What does income gap mean?" aria-haspopup="dialog" aria-controls="gap-help-dialog">?</button></div></div>
             <div class="meter-track" id="gap-track"><div class="meter-fill" id="gap-fill"></div><div class="gap-zero"></div><div class="meter-tick" id="gap-tick"></div></div>
             <div class="gap-axis"><span id="gap-axis-low"></span><span>0</span><span id="gap-axis-high"></span></div>
             <p class="tiny gap-national-label" id="gap-national-label"></p>
@@ -1429,15 +1433,21 @@ view.state = ranking(view.year, view.metric)[0]?.state.code ?? states[0].code;
 setYear(view.year);
 
 })().catch(error => { console.error(error); const message = document.createElement("p"); message.setAttribute("role","alert"); message.textContent = "Unable to load survey data. Open this page through GitHub Pages or a local HTTP server."; document.body.prepend(message); });</script>
+<dialog id="gap-help-dialog" aria-labelledby="gap-help-heading">
+  <div class="gap-help-dialog-head"><h2 id="gap-help-heading">Income gap</h2><button class="gap-help-close" type="button" aria-label="Close explanation" autofocus>&times;</button></div>
+  <p>Obesity prevalence among adults earning under $15,000 minus prevalence among adults earning $75,000 or more.</p>
+  <p><strong>Positive:</strong> Higher prevalence among lower-income adults.</p>
+  <p><strong>Negative:</strong> Higher prevalence among higher-income adults.</p>
+  <p><strong>pp</strong> = percentage points.</p>
+</dialog>
 <script>
-document.addEventListener("click", event => {
-  const help = document.querySelector(".gap-help");
-  if (help && !help.contains(event.target)) help.open = false;
-});
-document.addEventListener("keydown", event => {
-  const help = document.querySelector(".gap-help");
-  if (event.key === "Escape" && help?.open) { help.open = false; help.querySelector("summary").focus(); }
-});
+(() => {
+  const dialog = document.getElementById("gap-help-dialog");
+  const trigger = document.querySelector(".gap-help-trigger");
+  trigger.addEventListener("click", () => { if (!dialog.open) dialog.showModal(); });
+  dialog.querySelector(".gap-help-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => trigger.focus());
+})();
 </script>
 </body>
 </html>
