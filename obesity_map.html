@@ -789,12 +789,17 @@ button.drill-button.secondary { width: auto; margin: 0; background: white; color
 #county-svg path { cursor:pointer; }
 #county-svg path:focus-visible { outline: none; stroke: #182f31; stroke-width: 3px; }
 @media(max-width: 790px) { .county-layout { grid-template-columns: 1fr; } .county-side { border-left: 0; padding-left: 0; } }
+.home-back { display: inline-flex; align-items: center; margin-top: 16px; padding: 7px 13px; border: 1px solid var(--teal); border-radius: 4px; color: var(--teal); background: var(--panel); font-size: 13px; font-weight: 650; text-decoration: none; }
+.home-back:hover { background: var(--soft); }
+.home-back[hidden] { display: none; }
+@media print { .home-back { display: none; } }
 </style>
 </head>
 <body>
 
 <main class="wrap">
-    <p class="byline">Team 10 <span aria-hidden="true">·</span> Jason Jeong, Zion Muhammud, Yaritza Ramirez</p>
+    <a class="home-back" id="home-back" href="index.html" hidden>← Back to home</a>
+  <script>if (window.self === window.top && !new URLSearchParams(location.search).has("embed")) document.getElementById("home-back").hidden = false;</script>
   <noscript><p class="note">Enable JavaScript to explore the map.</p></noscript>
 
   <section class="plate" id="map-dashboard" aria-labelledby="map-heading">
