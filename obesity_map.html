@@ -767,6 +767,7 @@ button.drill-button { display: block; width: 100%; margin-top: 13px; padding: 9p
 button.drill-button.secondary { width: auto; margin: 0; background: white; color: var(--teal); }
 .profile-panel { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 15px; }
 .profile-panel h4 { margin: 0 0 5px; font-size: 14px; }
+.profile-year-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; margin-top: 8px; }
 .profile-panel svg, #county-svg { width: 100%; height: auto; display: block; }
 .profile-panel svg { margin-top: 5px; overflow: visible; }
 .profile-panel .axis text { fill: var(--sub); font-size: 10px; }
@@ -863,7 +864,7 @@ button.drill-button.secondary { width: auto; margin: 0; background: white; color
           </div>
           <p class="tiny meter-key"><span><i class="key-bar"></i>State</span><span><i class="key-tick"></i>National estimate</span></p>
           <button id="county-open" class="drill-button" type="button">Explore counties</button>
-          <div class="profile-panel"><h4>Obesity by income bracket</h4><p class="tiny">Each line is a state; selected state in green, national estimate dashed. Select a line to change state.</p><svg id="state-profile" viewBox="0 0 360 238" aria-label="Obesity prevalence by income group across states" role="img"></svg><p id="profile-readout" class="tiny"></p></div>
+          
         </aside>
       </div>
     </figure>
@@ -876,16 +877,16 @@ button.drill-button.secondary { width: auto; margin: 0; background: white; color
     </details></div>
     <div id="county-view" hidden>
       <div class="county-toolbar"><button id="county-back" class="drill-button secondary" type="button">← United States</button><label>State <select id="county-state"></select></label><label>Map measure <select id="county-mode"><option value="both">Income &amp; obesity</option><option value="obesity">Obesity only</option><option value="income">Income only</option></select></label></div>
-      <p class="county-vintage tiny">County obesity: 2023 model-based estimates (CDC PLACES 2025 release). Income and poverty: 2019–2023 ACS. County data do not follow the national survey-year selector.</p>
+      <p class="county-vintage tiny">County obesity: 2023 model-based estimates (CDC PLACES 2025 release). Median household income: 2019–2023 ACS. County map uses a fixed snapshot.</p>
       <p id="county-status" class="county-vintage" role="status"></p>
       <div class="county-layout">
         <div class="county-map-panel"><svg id="county-svg" viewBox="0 0 650 500" role="img" aria-label="County choropleth"></svg><div id="county-key"></div></div>
-        <aside class="county-side"><div class="county-selection"><span class="label">Selected county</span><label class="sr" for="county-select">Select county</label><select id="county-select"></select><h3 id="county-name">Select a county</h3><div class="county-metrics"><div><span>Obesity prevalence</span><strong id="county-obesity">—</strong></div><div><span>Median household income</span><strong id="county-income">—</strong></div><div><span>People below poverty line</span><strong id="county-poverty">—</strong></div></div></div>
-          <div class="profile-panel"><h4>Compare counties</h4><p class="tiny">Each line is a county. Select a line or map area to highlight the same county.</p><svg id="county-profile" viewBox="0 0 390 265" role="img" aria-label="Parallel coordinates comparing county median income, poverty and overall obesity"></svg></div>
-          <p class="tiny county-caution">County obesity estimates are for all adults, not individual income brackets. These comparisons are geographic, not individual-level income disparities.</p>
+        <aside class="county-side"><div class="county-selection"><span class="label">Selected county</span><label class="sr" for="county-select">Select county</label><select id="county-select"></select><h3 id="county-name">Select a county</h3><div class="county-metrics"><div><span>Obesity prevalence</span><strong id="county-obesity">—</strong></div><div><span>Median household income</span><strong id="county-income">—</strong></div></div></div>
+          <div class="profile-panel"><h4 id="state-profile-title">State obesity by income bracket</h4><p class="tiny">Obesity prevalence across six household income groups for the entire selected state.</p><label class="profile-year-label">BRFSS survey year <select id="profile-year"></select></label><svg id="state-profile" viewBox="0 0 360 238" aria-label="Selected state obesity prevalence by income group" role="img"></svg><p id="profile-readout" class="tiny"></p></div>
+          <p class="tiny county-caution">County selection changes the two county statistics above. The income-bracket chart always describes the entire state.</p>
         </aside>
       </div>
-      <p class="county-vintage tiny">Sources: <a href="https://data.cdc.gov/d/i46a-9kgh" target="_blank" rel="noopener">CDC PLACES</a> · <a href="https://data.census.gov/table/ACSDT5Y2023.B19013" target="_blank" rel="noopener">ACS income</a> · <a href="https://data.census.gov/table/ACSDT5Y2023.B17001" target="_blank" rel="noopener">ACS poverty</a> · <a href="https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2023/State_County/MapServer/12" target="_blank" rel="noopener">Census county boundaries</a>.</p>
+      <p class="county-vintage tiny">Sources: <a href="https://data.cdc.gov/d/i46a-9kgh" target="_blank" rel="noopener">CDC PLACES</a> · <a href="https://data.census.gov/table/ACSDT5Y2023.B19013" target="_blank" rel="noopener">ACS income</a> · <a href="data/counties.csv" download>Download county data</a> · <a href="https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2023/State_County/MapServer/12" target="_blank" rel="noopener">Census county boundaries</a>.</p>
     </div>
   </section>
 
@@ -1419,7 +1420,7 @@ function render() {
   renderTiles(list);
   renderDetail(list);
   renderTable(list);
-  if (drill) drill.renderStateProfile(view.year, view.state);
+  if (drill) drill.updateStateButton(view.state);
 }
 // Clicking a state on the map, a name in a tile or a table row shows that state in the side panel.
 function selectState(code) {

@@ -33,9 +33,17 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     return !filter || (filter.o == null || (Number.isFinite(d.obesity)&&oi(d.obesity)===filter.o)) &&
       (filter.i == null || (Number.isFinite(d.income)&&ii(d.income)===filter.i));
   }
-  // A common obesity-percent scale across all six income axes and all years.
+  const profileYears = [...new Set(rows.filter(r=>r.measure==="Q036").map(r=>r.year))].sort(d3.ascending);
+  let profileYear = null;
+  function updateStateButton(code) {
+    $("county-open").textContent = "Explore "+(stateByCode.get(code)?.name||"state")+" counties";
+  }
+  // Only the selected state's six income-specific BRFSS estimates are plotted.
   function renderStateProfile(year, code) {
     const svg = d3.select("#state-profile"); svg.selectAll("*").remove();
+    const name = stateByCode.get(code)?.name || code;
+    $("state-profile-title").textContent = name+" obesity by income bracket";
+    $("profile-year").value=year;
     const x = d3.scalePoint().domain(brackets.map(b=>b[0])).range([39,340]);
     const y = d3.scaleLinear().domain([0,profileMax]).range([192,15]);
     svg.append("g").attr("class","axis").attr("transform","translate(39,0)").call(d3.axisLeft(y).ticks(5).tickFormat(d=>d+"%"));
@@ -44,23 +52,13 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
       svg.append("text").attr("x",x(key)).attr("y",209).attr("text-anchor","middle").attr("font-size",10).attr("fill","#465b5a").text(label);
     }
     svg.append("text").attr("x",190).attr("y",229).attr("text-anchor","middle").attr("font-size",10).attr("fill","#465b5a").text("Annual household income ($)");
-    const items = [...states.map(s=>s.code),"US"].map(c=>({code:c,values:brackets.map(([g])=>({g,v:survey.get([year,c,g].join("|"))??null}))}));
-    const line = d3.line().defined(p=>Number.isFinite(p.v)).x(p=>x(p.g)).y(p=>y(p.v));
-    const draw = (data,stroke,width,opacity,dash) => {
-      const layer = svg.append("g").selectAll("path").data(data).join("path").attr("d",d=>line(d.values)).attr("fill","none").attr("stroke",stroke).attr("stroke-width",width).attr("stroke-opacity",opacity).attr("stroke-dasharray",dash||null).style("cursor","pointer");
-      layer.append("title").text(d=>stateByCode.get(d.code)?.name||"United States");
-      layer.on("click",(_,d)=>{if(d.code!=="US")selectState(d.code);});
-      return layer;
-    };
-    draw(items.filter(d=>d.code!==code&&d.code!=="US"),"#879c98",1.4,.23);
-    draw(items.filter(d=>d.code==="US"),"#465b5a",1.7,.9,"4 3");
-    const item = items.find(d=>d.code===code);
-    if(item) {
-      draw([item],"#176963",2.8,1);
-      svg.append("g").selectAll("circle").data(item.values.filter(d=>Number.isFinite(d.v))).join("circle").attr("cx",d=>x(d.g)).attr("cy",d=>y(d.v)).attr("r",3).attr("fill","#176963").append("title").text(d=>pct(d.v));
-      $("profile-readout").textContent = (stateByCode.get(code)?.name||"")+" · "+year+" · "+item.values.filter(d=>Number.isFinite(d.v)).length+" of 6 income groups reporting";
-    }
-    $("county-open").textContent = "Explore "+(stateByCode.get(code)?.name||"state")+" counties";
+    const values=brackets.map(([g,label])=>({g,label,v:survey.get([year,code,g].join("|"))??null}));
+    const line=d3.line().defined(p=>Number.isFinite(p.v)).x(p=>x(p.g)).y(p=>y(p.v));
+    svg.append("path").attr("d",line(values)).attr("fill","none").attr("stroke","#176963").attr("stroke-width",2.5);
+    const valid=values.filter(d=>Number.isFinite(d.v));
+    svg.selectAll("circle").data(valid).join("circle").attr("cx",d=>x(d.g)).attr("cy",d=>y(d.v)).attr("r",3.5).attr("fill","#176963").append("title").text(d=>name+" · "+d.label+" · "+pct(d.v));
+    svg.selectAll("text.value-label").data(valid).join("text").attr("class","value-label").attr("x",d=>x(d.g)).attr("y",d=>y(d.v)-8).attr("text-anchor","middle").attr("font-size",9).attr("fill","#176963").text(d=>pct(d.v));
+    $("profile-readout").textContent=name+" · "+year+" · "+valid.length+" of 6 income groups reporting";
   }
   // Public endpoints. Timeouts and partial-data handling keep the state view usable.
   async function json(url) {
@@ -69,24 +67,10 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     finally { clearTimeout(timer); }
   }
   const url = (base,params) => base+"?"+new URLSearchParams(params);
-  async function places(code) {
-    const data = await json(url("https://data.cdc.gov/resource/i46a-9kgh.json",{"$select":"countyfips,countyname,obesity_crudeprev","$where":"stateabbr='"+code+"'","$limit":"5000"}));
-    if(!Array.isArray(data)||!data.length) throw Error("No PLACES rows");
-    return data.map(r=>({id:fips(r.countyfips),name:r.countyname,obesity:number(r.obesity_crudeprev)}));
-  }
-  async function acs(state) {
-    const params = {get:"NAME,B19013_001E,B17001_001E,B17001_002E",for:"county:*",in:"state:"+state.fips};
-    try {
-      const data = await json(url("https://api.census.gov/data/2023/acs/acs5",params));
-      if(!Array.isArray(data)||data.length<2) throw Error("No ACS rows");
-      const [header,...records]=data;
-      return new Map(records.map(values=>{const r=Object.fromEntries(header.map((k,i)=>[k,values[i]])); const total=number(r.B17001_001E),poor=number(r.B17001_002E);return [fips(r.state+r.county),{income:number(r.B19013_001E),poverty:total>0&&poor!==null?100*poor/total:null}];}));
-    } catch(error) {
-      // Census Reporter republishes the same ACS release without a browser API key.
-      const result=await json(url("https://api.censusreporter.org/1.0/data/show/acs2023_5yr",{table_ids:"B19013,B17001",geo_ids:"050|04000US"+state.fips}));
-      if(!result.data||!Object.keys(result.data).length)throw Error("No ACS data");
-      return new Map(Object.entries(result.data).filter(([k])=>k.startsWith("05000US")).map(([k,v])=>{const income=number(v.B19013?.estimate?.B19013001),total=number(v.B17001?.estimate?.B17001001),poor=number(v.B17001?.estimate?.B17001002);return [fips(k.slice(-5)),{income,poverty:total>0&&poor!==null?100*poor/total:null}];}));
-    }
+  let countyDataPromise;
+  function allCountyData() {
+    if(!countyDataPromise) countyDataPromise=d3.csv("data/counties.csv",r=>({id:fips(r.fips),state:r.state,name:r.county,obesity:number(r.obesity),income:number(r.median_income)})).catch(e=>{countyDataPromise=null;throw e;});
+    return countyDataPromise;
   }
   async function boundaries(state) {
     const data=await json(url("https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2023/State_County/MapServer/12/query",{where:"STATE='"+state.fips+"'",outFields:"GEOID,NAME",returnGeometry:"true",outSR:"4326",f:"geojson"}));
@@ -102,16 +86,17 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     return data;
   }
   async function load(state) {
-    if(cache.has(state.code)) return cache.get(state.code);
-    const results = await Promise.allSettled([places(state.code),acs(state),boundaries(state)]);
-    const [p,a,g]=results;
-    const estimates = p.status==="fulfilled"?p.value:[], incomes=a.status==="fulfilled"?a.value:new Map(), geo=g.status==="fulfilled"?g.value:null;
-    const data = new Map(estimates.map(r=>[r.id,r]));
-    for(const feature of geo?.features||[]) {const id=fips(feature.properties.GEOID);if(!data.has(id))data.set(id,{id,name:feature.properties.NAME,obesity:null});}
-    for(const [id,inc] of incomes)if(data.has(id))Object.assign(data.get(id),inc);
+    if(cache.has(state.code))return cache.get(state.code);
+    const [p,g]=await Promise.allSettled([allCountyData(),boundaries(state)]);
+    const estimates=p.status==="fulfilled"?p.value.filter(r=>r.state===state.code):[];
+    const geo=g.status==="fulfilled"?g.value:null;
+    const data=new Map(estimates.map(r=>[r.id,r]));
+    for(const feature of geo?.features||[]) {
+      const id=fips(feature.properties.GEOID);
+      if(!data.has(id))data.set(id,{id,name:feature.properties.NAME,obesity:null,income:null});
+    }
     const messages=[];
-    if(p.status==="rejected")messages.push("CDC obesity estimates unavailable");
-    if(a.status==="rejected")messages.push("ACS income and poverty unavailable");
+    if(p.status==="rejected")messages.push("Local county data unavailable");
     if(g.status==="rejected")messages.push("County boundaries unavailable");
     const out={rows:[...data.values()].sort((a,b)=>d3.ascending(a.name,b.name)),geo,warning:messages.join(" · ")};
     if(!messages.length)cache.set(state.code,out);
@@ -152,21 +137,8 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     paths.append("title").text(d=>d.row.name+" · "+pct(d.row.obesity)+" obesity · "+money(d.row.income)+" median income");
     paths.on("click",(_,d)=>choose(d.row.id)).on("keydown",(e,d)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(d.row.id);}}).on("pointerenter",(_,d)=>{hovered=d.row.id;highlight();}).on("pointerleave",()=>{hovered=null;highlight();});
   }
-  function renderCountyProfile() {
-    const svg=d3.select("#county-profile");svg.selectAll("*").remove();
-    const axes=[{key:"income",label:"Median income",domain:[0,Math.max(150000,d3.max(countyRows,d=>d.income)||0)],format:d=>"$"+Math.round(d/1000)+"k"},{key:"poverty",label:"Poverty",domain:[0,Math.max(50,d3.max(countyRows,d=>d.poverty)||0)],format:d=>d+"%"},{key:"obesity",label:"Obesity",domain:[0,Math.max(60,d3.max(countyRows,d=>d.obesity)||0)],format:d=>d+"%"}];
-    const x=d3.scalePoint().domain(axes.map(d=>d.key)).range([60,343]);
-    axes.forEach(a=>{a.y=d3.scaleLinear().domain(a.domain).range([223,25]);svg.append("g").attr("class","axis").attr("transform","translate("+x(a.key)+",0)").call(d3.axisLeft(a.y).ticks(4).tickFormat(a.format));svg.append("text").attr("x",x(a.key)).attr("y",244).attr("font-size",11).attr("text-anchor","middle").text(a.label);});
-    const line=d3.line().defined(p=>Number.isFinite(p.v)).x(p=>x(p.a.key)).y(p=>p.a.y(p.v));
-    const eligible=countyRows.filter(d=>axes.filter(a=>Number.isFinite(d[a.key])).length>=2);
-    if(!eligible.length){svg.append("text").attr("x",195).attr("y",130).attr("text-anchor","middle").attr("font-size",12).text("Insufficient paired estimates");return;}
-    const paths=svg.append("g").selectAll("path.county-line").data(eligible).join("path").attr("class","county-line").attr("d",d=>line(axes.map(a=>({a,v:d[a.key]})))).attr("fill","none").attr("stroke",color).attr("stroke-width",1.6).attr("stroke-opacity",.48).style("cursor","pointer");
-    paths.append("title").text(d=>d.name+" · "+money(d.income)+" · "+pct(d.poverty)+" poverty · "+pct(d.obesity)+" obesity");
-    paths.on("click",(_,d)=>choose(d.id)).on("pointerenter",(_,d)=>{hovered=d.id;highlight();}).on("pointerleave",()=>{hovered=null;highlight();});
-  }
   function highlight() {
     d3.select("#county-svg").selectAll("path").attr("fill",d=>color(d.row)).attr("opacity",d=>matching(d.row)?1:.15).attr("stroke",d=>d.row.id===selected||d.row.id===hovered?"#182f31":"#fff").attr("stroke-width",d=>d.row.id===selected||d.row.id===hovered?2.4:.8).filter(d=>d.row.id===selected||d.row.id===hovered).raise();
-    d3.select("#county-profile").selectAll("path.county-line").attr("stroke",d=>d.id===selected||d.id===hovered?"#182f31":color(d)).attr("stroke-opacity",d=>d.id===selected||d.id===hovered?1:matching(d)?.42:.06).attr("stroke-width",d=>d.id===selected||d.id===hovered?3:1.5).filter(d=>d.id===selected||d.id===hovered).raise();
   }
   function choose(id) {
     selected=id;const d=countyRows.find(r=>r.id===id);
@@ -174,7 +146,6 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     $("county-name").textContent=d?.name||"Select a county";
     $("county-obesity").textContent=pct(d?.obesity);
     $("county-income").textContent=money(d?.income);
-    $("county-poverty").textContent=pct(d?.poverty);
     highlight();
   }
   async function open(code) {
@@ -184,20 +155,23 @@ window.createCountyDrilldown = function({states, rows, getView, selectState, res
     $("map-title-metric").textContent="Obesity and income in "+state.name;$("map-title-year").textContent="2023";
     $("map-title-group").textContent="Explore county-level obesity and economic conditions";
     $("county-state").value=code;$("county-status").textContent="Loading county data…";
-    $("county-select").replaceChildren();choose(null);d3.select("#county-svg").selectAll("*").remove();d3.select("#county-profile").selectAll("*").remove();renderLegend();
+    renderStateProfile(profileYear??getView().year,code);
+    $("county-select").replaceChildren();choose(null);d3.select("#county-svg").selectAll("*").remove();renderLegend();
     const data=await load(state);if(token!==request)return;
     countyRows=data.rows;geometry=data.geo;warning=data.warning;
     $("county-status").textContent=countyRows.length+" counties / county equivalents · "+countyRows.filter(d=>Number.isFinite(d.obesity)&&Number.isFinite(d.income)).length+" with both map measures"+(warning?" · "+warning+".":"");
     if(!countyRows.length){$("county-status").textContent="County data could not load. Return to the national map or choose another state. "+warning;return;}
     d3.select("#county-select").selectAll("option").data(countyRows).join("option").attr("value",d=>d.id).text(d=>d.name);
-    renderCountyMap();renderCountyProfile();
+    renderCountyMap();
     choose(countyRows.find(d=>Number.isFinite(d.obesity)&&Number.isFinite(d.income))?.id||countyRows[0].id);
   }
   d3.select("#county-state").selectAll("option").data(states).join("option").attr("value",s=>s.code).text(s=>s.name);
-  $("county-open").addEventListener("click",()=>open(getView().state));
+  d3.select("#profile-year").selectAll("option").data(profileYears).join("option").attr("value",d=>d).text(d=>d);
+  $("profile-year").addEventListener("change",e=>{profileYear=+e.target.value;renderStateProfile(profileYear,countyState);});
+  $("county-open").addEventListener("click",()=>{profileYear=getView().year;open(getView().state);});
   $("county-back").addEventListener("click",()=>{++request;$("county-view").hidden=true;$("national-view").hidden=false;restore();$("county-open").focus();});
   $("county-state").addEventListener("change",e=>{selectState(e.target.value);open(e.target.value);});
   $("county-mode").addEventListener("change",e=>{mode=e.target.value;filter=null;renderLegend();highlight();});
   $("county-select").addEventListener("change",e=>choose(e.target.value));
-  return {renderStateProfile};
+  return {updateStateButton};
 };
