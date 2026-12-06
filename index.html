@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obesity and income | SI 649</title>
+<style>
+:root{color-scheme:light;--ink:#182f31;--teal:#176963;--line:#cdd6cd;--muted:#465b5a;--soft:#eaf1e9}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:70px}body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 "DM Sans",Arial,sans-serif}header{border-bottom:1px solid var(--line);background:#fff}header>div,main,nav>div,footer{max-width:1440px;margin:auto;padding:0 24px}.hero{padding:38px 24px 30px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.13em;color:var(--teal);text-transform:uppercase;margin:0 0 8px}h1{font:normal clamp(32px,5vw,54px)/1.12 Georgia,serif;margin:0 0 12px}.intro{max-width:760px;color:var(--muted);margin:0}nav{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line);background:#fff}nav>div{display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}nav a{font-weight:600;text-decoration:none;padding:8px 12px;border-radius:6px}nav a:hover,nav a:focus-visible{background:var(--soft)}section{padding:24px 0 36px}section+section{border-top:1px solid var(--line)}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{font-size:14px;letter-spacing:.07em;text-transform:uppercase;margin:0;color:var(--muted)}.section-head a{font-size:14px}iframe{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:white}footer{border-top:1px solid var(--line);padding-top:18px;padding-bottom:24px;font-size:13px;color:var(--muted)}@media(max-width:600px){header>div,main,nav>div,footer{padding-left:12px;padding-right:12px}html{scroll-padding-top:100px}section{padding-top:18px}nav a{font-size:14px;padding:6px 8px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="hero"><p class="eyebrow">SI 649 · Narrative visualization</p><h1>Obesity and income across the United States</h1><p class="intro">Explore geographic differences in adult obesity, income-related disparities, and their relationship with health behaviors using CDC BRFSS data.</p></div></header>
+<nav aria-label="Visualizations"><div><a href="#map">State obesity map</a><a href="#scatter">Health behaviors &amp; obesity</a></div></nav>
+<main>
+<section id="map"><div class="section-head"><h2>State obesity map</h2><a href="obesity_map.html">Open visualization separately</a></div><iframe src="obesity_map.html" title="Interactive state obesity map" height="1250"></iframe></section>
+<section id="scatter"><div class="section-head"><h2>Linked scatterplots</h2><a href="obesity_scatter.html">Open visualization separately</a></div><iframe src="obesity_scatter.html" title="Linked scatterplots of health behaviors and obesity" height="1600"></iframe></section>
+</main>
+<footer>Source: CDC Behavioral Risk Factor Surveillance System (BRFSS). See the individual visualizations for data notes and sources.</footer>
+<script>
+// Keep each original visualization isolated while fitting it into the scrolling home page.
+for (const frame of document.querySelectorAll('iframe')) {
+  let observer;
+  frame.addEventListener('load', () => {
+    observer?.disconnect();
+    try {
+      const doc = frame.contentDocument;
+      if (!doc?.body) return;
+      const resize = () => {
+        const height = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.getBoundingClientRect().height)) + 8;
+        if (height > 100 && Math.abs(frame.offsetHeight - height) > 2) frame.style.height = height + 'px';
+      };
+      observer = new ResizeObserver(resize);
+      observer.observe(doc.body);
+      resize();
+    } catch (_) { /* Standalone file:// browsers may restrict frame access; fixed heights remain available. */ }
+  });
+}
+</script>
+</body>
+</html>
