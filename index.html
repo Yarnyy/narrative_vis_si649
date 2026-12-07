@@ -10,13 +10,14 @@
 </style>
 </head>
 <body>
-<header><div class="hero"><p class="eyebrow">SI 649 · Narrative visualization</p><h1>Obesity and income across the United States</h1><p class="intro">Explore geographic differences in adult obesity, income-related disparities, and their relationship with health behaviors using CDC BRFSS data.</p></div></header>
-<nav aria-label="Visualizations"><div><a href="#map">State obesity map</a><a href="#scatter">Health behaviors &amp; obesity</a></div></nav>
+<header><div class="hero"><p class="eyebrow">SI 649 · Narrative visualization</p><h1>Obesity and income across the United States</h1><p class="intro">Explore geographic differences in adult obesity, income-related disparities, and their relationship with health behaviors, poverty, and food insecurity.</p></div></header>
+<nav aria-label="Visualizations"><div><a href="#map">State obesity map</a><a href="#scatter">Health behaviors &amp; obesity</a><a href="#poverty">Poverty &amp; food insecurity</a></div></nav>
 <main>
 <section id="map"><div class="section-head"><h2>State obesity map</h2><a href="obesity_map.html">Open visualization separately</a></div><iframe src="obesity_map.html" title="Interactive state obesity map" height="1250"></iframe></section>
 <section id="scatter"><div class="section-head"><h2>Linked scatterplots</h2><a href="obesity_scatter.html">Open visualization separately</a></div><iframe src="obesity_scatter.html" title="Linked scatterplots of health behaviors and obesity" height="1600"></iframe></section>
+<section id="poverty"><div class="section-head"><h2>Poverty, food insecurity &amp; obesity</h2><a href="obesity_poverty.html">Open visualization separately</a></div><iframe src="obesity_poverty.html" title="Ranked state chart of poverty, food insecurity and obesity" height="1450"></iframe></section>
 </main>
-<footer>Source: CDC Behavioral Risk Factor Surveillance System (BRFSS). See the individual visualizations for data notes and sources.</footer>
+<footer>Sources: CDC Behavioral Risk Factor Surveillance System (BRFSS), U.S. Census Bureau, and USDA Economic Research Service. See the individual visualizations for data notes and sources.</footer>
 <script>
 // Keep each original visualization isolated while fitting it into the scrolling home page.
 for (const frame of document.querySelectorAll('iframe')) {

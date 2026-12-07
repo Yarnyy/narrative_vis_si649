@@ -1,0 +1,52 @@
+name,poverty,poverty_ci_low,poverty_ci_high,abbr
+Alaska,10.5,9.9,11.1,AK
+Alabama,15.7,15.3,16.1,AL
+Arkansas,15.4,15.0,15.8,AR
+Arizona,12.6,12.3,12.9,AZ
+California,12.0,11.9,12.1,CA
+Colorado,9.4,9.1,9.7,CO
+Connecticut,10.2,9.8,10.6,CT
+District of Columbia,15.2,14.1,16.3,DC
+Delaware,10.8,10.3,11.3,DE
+Florida,12.4,12.2,12.6,FL
+Georgia,13.7,13.4,14.0,GA
+Hawaii,10.2,9.7,10.7,HI
+Iowa,11.1,10.8,11.4,IA
+Idaho,10.1,9.7,10.5,ID
+Illinois,11.6,11.4,11.8,IL
+Indiana,12.2,11.9,12.5,IN
+Kansas,11.2,10.8,11.6,KS
+Kentucky,16.1,15.8,16.4,KY
+Louisiana,18.9,18.5,19.3,LA
+Massachusetts,10.5,10.2,10.8,MA
+Maryland,9.7,9.4,10.0,MD
+Maine,10.5,10.0,11.0,ME
+Michigan,13.5,13.3,13.7,MI
+Minnesota,9.2,9.0,9.4,MN
+Missouri,12.0,11.7,12.3,MO
+Mississippi,18.3,17.8,18.8,MS
+Montana,11.8,11.3,12.3,MT
+North Carolina,12.8,12.6,13.0,NC
+North Dakota,10.0,9.5,10.5,ND
+Nebraska,10.2,9.8,10.6,NE
+New Hampshire,7.3,6.9,7.7,NH
+New Jersey,9.7,9.5,9.9,NJ
+New Mexico,16.9,16.3,17.5,NM
+Nevada,12.2,11.8,12.6,NV
+New York,14.1,13.9,14.3,NY
+Ohio,13.2,13.0,13.4,OH
+Oklahoma,15.8,15.5,16.1,OK
+Oregon,12.1,11.8,12.4,OR
+Pennsylvania,11.9,11.7,12.1,PA
+Rhode Island,11.4,10.8,12.0,RI
+South Carolina,13.9,13.6,14.2,SC
+South Dakota,11.4,10.8,12.0,SD
+Tennessee,13.8,13.5,14.1,TN
+Texas,13.7,13.5,13.9,TX
+Utah,9.0,8.6,9.4,UT
+Virginia,10.2,10.0,10.4,VA
+Vermont,9.9,9.4,10.4,VT
+Washington,10.3,10.0,10.6,WA
+Wisconsin,10.6,10.4,10.8,WI
+West Virginia,16.4,15.9,16.9,WV
+Wyoming,10.4,9.7,11.1,WY
