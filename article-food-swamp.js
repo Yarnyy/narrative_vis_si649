@@ -26,7 +26,7 @@ function describe(rows){
  if(finite(rp)&&finite(ro)){
   const p=document.getElementById("food-swamp-correlations");
   const direction=r=>r>0?"positive":r<0?"negative":"zero";
-  p.textContent="Across states, the food swamp index has a "+direction(rp)+" correlation with poverty (r = "+fmt(rp,2)+") and a "+direction(ro)+" correlation with obesity (r = "+fmt(ro,2)+"). "+(rp>0&&ro>0?"States with more fast-food and convenience outlets per grocery store tend to have higher poverty and obesity rates, although the retail mix alone does not explain these differences.":"These comparisons help show how the local retail environment relates to poverty and obesity.");
+  p.textContent="Across states, the food swamp index has a "+direction(rp)+" correlation with poverty (r = "+fmt(rp,2)+") and a "+direction(ro)+" correlation with obesity (r = "+fmt(ro,2)+"). "+(rp>0&&ro>0?"States with more fast-food and convenience outlets per grocery store tend to have higher poverty and obesity rates.":"These comparisons help show how the local retail environment relates to poverty and obesity.");
   p.hidden=false;
  }
 }
