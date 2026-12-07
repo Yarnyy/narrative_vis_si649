@@ -392,6 +392,8 @@ function tipFor(code) {
 // ---------- Charts ----------
 const W = 520, H = 430, M = { top: 14, right: 18, bottom: 56, left: 60 };
 const innerW = W - M.left - M.right, innerH = H - M.top - M.bottom;
+const chartMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const chartDuration = 450;
 
 function makeChart(svgId, cfg) {
   const svg = d3.select("#" + svgId).attr("viewBox", `0 0 ${W} ${H}`);
@@ -407,7 +409,7 @@ function makeChart(svgId, cfg) {
     axisX: svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - M.bottom})`),
     axisY: svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left},0)`),
     corners: svg.append("g").attr("class", "corner-notes").attr("aria-hidden", "true"),
-    plotted: [], selectionNote: id(svgId + "-selection"),
+    plotted: [], ready: false, motionVersion: 0, selectionNote: id(svgId + "-selection"),
   };
   const plot = svg.append("g").attr("clip-path", `url(#${clip})`);
   chart.zero = plot.append("g").attr("class", "zero-lines");
@@ -461,17 +463,22 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   const { x, y, xk, yk } = chart;
   x.domain(xDomain).nice();
   y.domain(yDomain).nice();
+  // Interrupt only layout motion; hover and selection never start competing transitions.
+  const version = ++chart.motionVersion;
+  chart.svg.interrupt("layout").selectAll("*").interrupt("layout");
+  const duration = chart.ready && !chartMotion.matches ? chartDuration : 0;
+  const t = duration ? chart.svg.transition("layout").duration(duration).ease(d3.easeCubicInOut) : null;
+  const move = selection => t ? selection.transition(t) : selection;
   const tick = chart.gap ? (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) : (v) => v + "%";
-  chart.axisX.call(d3.axisBottom(x).ticks(6).tickFormat(tick).tickSizeOuter(0));
-  chart.axisY.call(d3.axisLeft(y).ticks(6).tickFormat(tick).tickSizeOuter(0));
-  chart.gridX.call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
-  chart.gridY.call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(""));
+  move(chart.axisX).call(d3.axisBottom(x).ticks(6).tickFormat(tick).tickSizeOuter(0));
+  move(chart.axisY).call(d3.axisLeft(y).ticks(6).tickFormat(tick).tickSizeOuter(0));
+  move(chart.gridX).call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
+  move(chart.gridY).call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(""));
   chart.xTitle.text(xTitle);
   chart.yTitle.text(yTitle);
 
   // Zero lines and corner notes only belong on the gap chart.
-  chart.zero.selectAll("line").data(chart.gap ? ["v", "h"] : []).join("line")
-    
+  move(chart.zero.selectAll("line").data(chart.gap ? ["v", "h"] : []).join("line"))
     .attr("x1", (d) => (d === "v" ? x(0) : M.left)).attr("x2", (d) => (d === "v" ? x(0) : W - M.right))
     .attr("y1", (d) => (d === "v" ? M.top : y(0))).attr("y2", (d) => (d === "v" ? H - M.bottom : y(0)));
   const notes = chart.gap ? [
@@ -484,10 +491,15 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   // States with both values get a dot.
   const plotted = list.filter((d) => d[xk] != null && d[yk] != null);
   chart.plotted = plotted;
-  // Update every mark synchronously, so coordinates, labels and hit targets agree.
-  chart.dots.selectAll("circle").data(plotted, (d) => d.code).join("circle")
-    .attr("class", "dot")
-    .attr("cx", (d) => x(d[xk])).attr("cy", (d) => y(d[yk])).attr("r", radius);
+  // Keep existing marks keyed by state and animate only their coordinates.
+  // Remove unavailable points immediately so they cannot be selected.
+  const marks = chart.dots.selectAll("circle").data(plotted, d => d.code).join(
+    enter => enter.append("circle").attr("class", "dot")
+      .attr("cx", d => x(d[xk])).attr("cy", d => y(d[yk])).attr("r", radius),
+    update => update,
+    exit => exit.remove()
+  );
+  move(marks).attr("cx", d => x(d[xk])).attr("cy", d => y(d[yk]));
   chart.empty.text(plotted.length ? "" : "No states have both estimates for this year");
 
   // Least-squares line across states.
@@ -495,7 +507,7 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   chart.fitInfo = f;
   if (f.r != null) {
     const [x0, x1] = x.domain();
-    chart.fitLine.attr("display", null)
+    move(chart.fitLine.attr("display", null))
       .attr("x1", x(x0)).attr("y1", y(f.intercept + f.slope * x0))
       .attr("x2", x(x1)).attr("y2", y(f.intercept + f.slope * x1));
   } else chart.fitLine.attr("display", "none");
@@ -505,15 +517,57 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   chart.nation.attr("display", hasNation ? null : "none");
   chart.nationLabel.attr("display", hasNation ? null : "none");
   if (hasNation) {
-    chart.nation.attr("transform", `translate(${x(nation[xk])},${y(nation[yk])})`);
-    chart.nationLabel.attr("x", x(nation[xk]) + 8).attr("y", y(nation[yk]) + 15);
+    const transform = `translate(${x(nation[xk])},${y(nation[yk])})`;
+    if (!chart.nation.attr("transform")) chart.nation.attr("transform", transform);
+    move(chart.nation).attr("transform", transform);
+    if (chart.nationLabel.attr("x") == null) chart.nationLabel.attr("x", x(nation[xk]) + 8).attr("y", y(nation[yk]) + 15);
+    move(chart.nationLabel).attr("x", x(nation[xk]) + 8).attr("y", y(nation[yk]) + 15);
   }
   chart.svg.attr("aria-label", chart.gap
     ? `Scatterplot of ${plotted.length} states: gap in ${behaviorLabel().toLowerCase()} against gap in obesity, ${groupLabel(view.low)} minus ${groupLabel(view.high)}, ${view.year}. ${rText(f.r)}. Use Find a state or the table for exact values.`
     : `Scatterplot of ${plotted.length} states: ${behaviorLabel().toLowerCase()} against adult obesity, all adults, ${view.year}. ${rText(f.r)}. Use Find a state or the table for exact values.`);
+  chart.ready = true;
+  // Read live circle coordinates on each frame, after D3 updates the marks.
+  // A version guard prevents stale loops after rapid changes.
+  if (t) {
+    const follow = () => {
+      if (version !== chart.motionVersion) return;
+      positionStateLabels(chart);
+      if (chart.motionActive === version) requestAnimationFrame(follow);
+    };
+    chart.motionActive = version;
+    t.on("end.follow interrupt.follow cancel.follow", () => {
+      if (chart.motionActive === version) chart.motionActive = null;
+      requestAnimationFrame(() => {
+        if (version === chart.motionVersion) positionStateLabels(chart);
+      });
+    });
+    requestAnimationFrame(follow);
+  } else {
+    chart.motionActive = null;
+  }
 }
 
 function radius(d) { return d.code === view.state ? 7 : d.code === view.hover ? 6.5 : 4.8; }
+
+// Position labels from live SVG coordinates, not the destination scales.
+function positionStateLabels(chart) {
+  const positions = new Map();
+  chart.dots.selectAll("circle").each(function(d) {
+    positions.set(d.code, { x: +this.getAttribute("cx"), y: +this.getAttribute("cy"), r: +this.getAttribute("r") });
+  });
+  const selected = positions.get(view.state);
+  chart.labels.selectAll("text").each(function(d) {
+    const p = positions.get(d.code);
+    const label = d3.select(this);
+    if (!p) { label.attr("display", "none"); return; }
+    const close = selected && d.code !== view.state && Math.abs(p.x - selected.x) < 35 && Math.abs(p.y - selected.y) < 28;
+    const left = p.x > W - M.right - 28 || (close && p.x >= M.left + 28 && selected.x <= W - M.right - 28);
+    label.attr("display", null).attr("text-anchor", left ? "end" : "start")
+      .attr("x", p.x + (left ? -1 : 1) * (p.r + 3))
+      .attr("y", p.y + (p.y < M.top + 15 ? 15 : -5));
+  });
+}
 
 // Hover and selection are linked: the same state lights up in both charts.
 function highlight() {
@@ -531,17 +585,8 @@ function highlight() {
     const labels = chart.labels.selectAll("text").data(focus, (d) => d.code).join("text")
       .attr("class", (d) => "dot-label" + (d.code === view.state ? " selected" : ""))
       .text((d) => d.code);
-    const selectedPoint = focus.find(d => d.code === view.state);
-    const closeToSelected = d => selectedPoint && d.code !== view.state &&
-      Math.abs(x(d[xk]) - x(selectedPoint[xk])) < 35 &&
-      Math.abs(y(d[yk]) - y(selectedPoint[yk])) < 28;
-    const placeLeft = d => x(d[xk]) > W - M.right - 28 ||
-      (closeToSelected(d) && x(d[xk]) >= M.left + 28 && x(selectedPoint[xk]) <= W - M.right - 28);
-    labels
-      .attr("text-anchor", d => placeLeft(d) ? "end" : "start")
-      .attr("x", d => x(d[xk]) + (placeLeft(d) ? -1 : 1) * (radius(d) + 3))
-      .attr("y", d => y(d[yk]) + (y(d[yk]) < M.top + 15 ? 15 : -5));
-    chart.selectionNote.textContent = view.state && !selectedPoint
+    positionStateLabels(chart);
+    chart.selectionNote.textContent = view.state && !focus.some(d => d.code === view.state)
       ? stateName(view.state) + ": data unavailable for this chart."
       : "";
 
