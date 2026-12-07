@@ -9,7 +9,7 @@ function toggle(swamp){
  $("insecurity-view").hidden=swamp;$("swamp-view").hidden=!swamp;
  $("metric-insecurity").setAttribute("aria-pressed",String(!swamp));$("metric-swamp").setAttribute("aria-pressed",String(swamp));
  title.textContent=swamp?"Do food swamps and obesity vary with poverty?":oldTitle;dek.textContent=swamp?"States are ranked by poverty by default. Compare the food environment with obesity prevalence.":oldDek;
- if(swamp&&!rows&&!loading)load();
+ if(swamp){if(rows)render();else if(!loading)load();}
 }
 $("metric-insecurity").addEventListener("click",()=>toggle(false));$("metric-swamp").addEventListener("click",()=>toggle(true));$("swamp-retry").addEventListener("click",load);
 async function load(){
@@ -20,7 +20,8 @@ async function load(){
  rows=states.map(s=>{const t=counts.get(s.abbr);return {abbr:s.abbr,name:s.name,poverty:num(s.poverty),obesity:num(s.obesity),swamp:t?.index??null,coverage:t?.complete??0,matched:t?.matched??0,reference:t?.reference??0,fast:t?.fast??0,convenience:t?.convenience??0,grocery:t?.grocery??0};});
  const n=rows.filter(r=>Number.isFinite(r.swamp)).length;if(!n)throw Error("No valid state ratios");
  $("swamp-status").textContent="";$("swamp-status").hidden=true;
- render();
+ if(!$("swamp-view").hidden)render();
+ publishRows();
  }catch(e){rows=null;$("swamp-status").hidden=false;$("swamp-status").classList.add("error");$("swamp-status").textContent="USDA retailer data could not load. Please retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
  finally{loading=false;}
 }
@@ -121,3 +122,9 @@ function buildChart(ordered){
  $("swamp-caption").innerHTML=`In the <b>highest-poverty third</b> of states, there are an average of <b>${fmt(d3.mean(high.rows,d=>d.swamp))}</b> fast-food restaurants or convenience stores per grocery store, and <b>${pct(d3.mean(high.rows,d=>d.obesity))}</b> of adults have obesity. In the <b>lowest-poverty third</b>, the corresponding averages are <b>${fmt(d3.mean(low.rows,d=>d.swamp))}</b> outlets per grocery store and <b>${pct(d3.mean(low.rows,d=>d.obesity))}</b> adult obesity.`;
  chart={y,marks,yAxisG,yAxis,bands,guide,tip,height};
 }
+
+// Share the exact chart records with the article so its analysis uses the same data.
+function publishRows(){if(rows&&window.parent!==window)window.parent.postMessage({type:"food-swamp-state-rows",rows:rows.map(({abbr,name,poverty,obesity,swamp})=>({abbr,name,poverty,obesity,swamp}))},location.origin);}
+window.addEventListener("message",e=>{if(e.origin===location.origin&&e.source===window.parent&&e.data?.type==="request-food-swamp-state-rows")publishRows();});
+// Preload when embedded so the article can report correlations without requiring a toggle.
+if(window.parent!==window)load();
