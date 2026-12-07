@@ -86,6 +86,14 @@ select:focus { outline: none; border-color: var(--teal); }
 .tiny { font-size: 12px; line-height: 1.5; color: var(--faint); }
 #sc-rank { margin-top: 6px; }
 .details-table { min-width: 0; }
+.detail-options { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.detail-options label { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px; cursor: pointer; }
+.detail-options input { margin: 0; accent-color: var(--teal); }
+#sc-detail td .stat-detail, #sc-ci-note { display: none; }
+.details-table.show-statistics #sc-detail td .stat-detail { display: block; }
+.details-table.show-statistics #sc-ci-note { display: block; }
+#sc-detail td .stat-detail { white-space: nowrap; line-height: 1.4; }
+#sc-gap-note, #sc-ci-note { margin-top: 6px; }
 #sc-detail td .big { display: block; color: var(--ink); font-weight: 650; }
 #sc-detail td .small { display: block; color: var(--faint); font-size: 11px; }
 #sc-detail th[scope="row"] { font-weight: 650; }
@@ -226,21 +234,23 @@ tbody tr.selected > * { background: #e8efe5; }
         <p class="muted" id="sc-summary"></p>
         <p class="tiny" id="sc-rank"></p>
       </div>
-      <div class="details-table">
+      <div class="details-table" id="sc-details-table">
+        <div class="detail-options"><label><input type="checkbox" id="sc-show-stats" aria-controls="sc-detail sc-ci-note"> Show confidence intervals &amp; sample sizes</label></div>
         <div class="table-scroll flat"><table id="sc-detail"><caption class="sr" id="sc-detail-caption"></caption><thead></thead><tbody></tbody></table></div>
-        <p class="tiny" id="sc-gap-note"></p>
+        <p class="tiny" id="sc-gap-note">Gap = lower-income rate minus higher-income rate.</p>
+        <p class="tiny" id="sc-ci-note">Income-group estimates use smaller samples. Gap confidence intervals are approximate and assume independent samples; intervals that include zero do not establish a clear difference.</p>
       </div>
     </div>
 
     <details class="table-disclosure">
-      <summary>View data for all states</summary>
+      <summary>View all state data</summary>
       <div class="table-scroll"><table id="sc-all"><caption class="sr" id="sc-all-caption"></caption><thead></thead><tbody></tbody></table></div>
     </details>
   </section>
 
   <footer class="methods">
     <div class="sources"><a target="_blank" rel="noopener noreferrer" href="https://catalog.data.gov/dataset/nutrition-physical-activity-and-obesity-behavioral-risk-factor-surveillance-system">CDC survey data</a></div>
-    <p class="tiny methods-note">The charts compare survey estimates across states, not individuals. Correlation does not imply causation. Estimates by income group are generally less precise because they use smaller samples.</p>
+    <p class="tiny methods-note">These charts compare states, not individuals, and do not establish causation.</p>
   </footer>
 </main>
 <div id="tooltip" class="tip" role="tooltip" hidden><b id="tip-title"></b><div class="tip-rows" id="tip-rows"></div><small id="tip-note"></small></div>
@@ -634,10 +644,11 @@ function renderTiles(list) {
     : "Complete data for all states.";
 }
 
-function cell(td, big, small) {
+function cell(td, big, details = []) {
   td.selectAll("*").remove();
   td.append("span").attr("class", "big").text(big);
-  if (small) td.append("span").attr("class", "small").text(small);
+  details.filter(Boolean).forEach(detail =>
+    td.append("span").attr("class", "small stat-detail").text(detail));
 }
 
 function renderDetails(list) {
@@ -681,13 +692,11 @@ function renderDetails(list) {
     const td = d3.select(this);
     if (i < 3) {
       const est = [r.all, r.lo, r.hi][i];
-      cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI " + ciText(est), nText(est)].filter(Boolean).join(" · "));
+      cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI: " + ciText(est), nText(est)]);
     } else {
-      cell(td, pts(r.gap), r.gap != null && r.hw != null ? "about ±" + one(r.hw) + " pts" : "");
+      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["95% CI: ≈ ±" + one(r.hw) + " pts"] : []);
     }
   });
-  id("sc-gap-note").textContent =
-    "Gaps are lower-income rates minus higher-income rates. The approximate 95% confidence intervals assume independent samples. Intervals that include zero do not establish a clear difference.";
 }
 
 function renderTable(list) {
@@ -713,6 +722,9 @@ function renderTable(list) {
 }
 
 // ---------- Controls ----------
+id("sc-show-stats").addEventListener("change", event => {
+  id("sc-details-table").classList.toggle("show-statistics", event.target.checked);
+});
 function options(selector, pairs) {
   d3.select(selector).selectAll("option").data(pairs, (d) => d[0]).join("option")
     .attr("value", (d) => d[0]).text((d) => d[1]);
