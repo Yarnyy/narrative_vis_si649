@@ -21,7 +21,7 @@ async function load(){
  const n=rows.filter(r=>Number.isFinite(r.swamp)).length;if(!n)throw Error("No valid state ratios");
  $("swamp-status").textContent=source+" · Retail counts "+year+" · Poverty 2023 · Obesity 2024 · "+n+" of "+rows.length+" states/DC with usable retailer data";
  render();
- }catch(e){rows=null;$("swamp-status").classList.add("error");$("swamp-status").textContent="Retailer data could not load. Run python3 scripts/build_food_swamp.py from the repository root to prepare the 2023 extract, or retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
+ }catch(e){rows=null;$("swamp-status").classList.add("error");$("swamp-status").textContent="USDA retailer data could not load. Please retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
  finally{loading=false;}
 }
 // Keep the SVG and keyed rows alive while sorting, as in the original chart.

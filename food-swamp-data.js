@@ -14,18 +14,13 @@ async function layer(path,fields){
   if(!j.features.length||offset>10000)throw Error("USDA pagination failed");
  }return out;
 }
+// Always use the same USDA release and measurement year; no alternate dataset.
 export async function loadRetailers(){
- try{
-  const rows=await d3.csv("data/food-swamp-2023.csv");
-  const counts=new Map(rows.map(r=>[fips(r.fips),{fast:num(r.fast),convenience:num(r.convenience),grocery:num(r.grocery)}]));
-  if(![...counts.values()].some(r=>valid(r.fast)&&valid(r.convenience)&&valid(r.grocery)&&r.grocery>0))throw Error("No usable local records");
-  return {counts,year:2023,source:"Census CBP",snapshot:true};
- }catch(_){
-  const [stores,restaurants]=await Promise.all([layer("Stores25/FeatureServer/2","geoid,groc20,convs20"),layer("Restaurants25_FastFood/FeatureServer/3","geoid,ffr20")]);
-  const fast=new Map(restaurants.map(r=>[fips(r.geoid),num(r.ffr20)]));
-  const counts=new Map(stores.map(r=>[fips(r.geoid),{grocery:num(r.groc20),convenience:num(r.convs20),fast:fast.get(fips(r.geoid))}]));
-  return {counts,year:2020,source:"USDA Food Environment Atlas (2025 release)",snapshot:false};
- }
+ const [stores,restaurants]=await Promise.all([layer("Stores25/FeatureServer/2","geoid,groc20,convs20"),layer("Restaurants25_FastFood/FeatureServer/3","geoid,ffr20")]);
+ const fast=new Map(restaurants.map(r=>[fips(r.geoid),num(r.ffr20)]));
+ const counts=new Map(stores.map(r=>[fips(r.geoid),{grocery:num(r.groc20),convenience:num(r.convs20),fast:fast.get(fips(r.geoid))}]));
+ if(![...counts.values()].some(r=>valid(r.fast)&&valid(r.convenience)&&valid(r.grocery)&&r.grocery>0))throw Error("No usable USDA retailer records");
+ return {counts,year:2020,source:"USDA Food Environment Atlas (2025 release)"};
 }
 // Use complete county records only, never interpret missing/suppressed counts as zero.
 // Sum counts before dividing; do not average county-level ratios.

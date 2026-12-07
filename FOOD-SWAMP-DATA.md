@@ -1,16 +1,27 @@
-# Experimental county food-swamp scatterplot
+# Food swamp data
 
-Open food_swamp.html on a local HTTP server, The standalone county scatterplot is retained for testing but no longer embedded in the article. The ranked state chart contains the food swamp option.
+Both the ranked state chart and the standalone experimental county scatterplot use the **USDA Food Environment Atlas, 2025 release (2020 retailer counts)** exclusively. The county scatterplot is not embedded in the article.
 
-Preferred matched 2023 comparison: run `python3 scripts/build_food_swamp.py` from repository root. The script downloads the official 2023 Census CBP county ZIP and writes data/food-swamp-2023.csv. If download fails, download the ZIP manually and pass its path to the script. Alternatively unzip and choose the original TXT/CSV in the chart. Browser imports are not persisted.
+## Retailer data
 
-NAICS 2017 codes: 722513 limited-service restaurants, 445120 convenience stores, 447110 gas stations with convenience stores, 445110 grocery stores. Index = (722513 + 445120 + 447110) / 445110. Missing counts are not interpreted as zero; counties without all four observed counts or with zero grocery stores are excluded.
+The shared loader, food-swamp-data.js, reads the USDA ArcGIS REST services:
+- Stores25, FeatureServer layer 2: GEOID, groc20 (grocery stores), convs20 (convenience stores).
+- Restaurants25_FastFood, FeatureServer layer 3: GEOID, ffr20 (fast-food restaurants).
 
-If no local snapshot exists, the page attempts USDA Food Environment Atlas 2025 release REST services (2020 counts): Stores25 layer 2 (groc20, convs20), Restaurants25 layer 3 (ffr20). The page identifies different measurement years explicitly. No simulated data.
+The food swamp index is (fast-food restaurants + convenience stores) / grocery stores, following the traditional Retail Food Environment Index (Cooksey-Stowers et al., 2017). Both charts use the same release and year, without any Census retailer fallback. If the USDA service is unavailable, the chart shows an error and offers a retry. The data are fetched live from that release, not an immutable local snapshot.
 
-Obesity and income are existing data/counties.csv (CDC PLACES 2025 release, 2023 crude prevalence; ACS 2019–2023 median household income). Join by five-digit FIPS; changed boundaries are not guessed. Income colors use fixed <$60k, $60–<$90k, ≥$90k bins. Pearson r and least-squares fit are unweighted across displayed counties and recomputed on state selection. This is exploratory, not causal. See COUNTY-DATA.md.
+## Ranked state comparison
 
-Sources: https://www.census.gov/data/datasets/2023/econ/cbp/2023-cbp.html ; https://www.ers.usda.gov/data-products/food-environment-atlas/ ; https://doi.org/10.3390/ijerph14111366
+Retailer counts are summed within each state across counties with complete, nonnegative counts, then the combined fast-food and convenience counts are divided by the total grocery count. Missing/suppressed counts are not imputed as zero. States with a zero grocery total have no defined ratio. Coverage varies and the tooltip reports the number of contributing counties. Ratios describe the included retail outlets, not neighborhood-level exposure or the share of residents living in a food swamp.
 
-## Ranked state chart toggle
-The food insecurity chart has a Food swamp index option. It sums available complete county retailer counts by state before calculating the ratio, so this is a coverage-limited estimate, not an official statewide total. The chart reports how many counties contribute and their overlap with the existing county reference. Obesity and poverty retain the original 2024/2023 measures. Separate ratio and percentage axes avoid comparing unlike units. The USDA fast-food service is Restaurants25_FastFood layer 3.
+Poverty: Census SAIPE 2023. Food insecurity: USDA 2021–2023 average. Obesity: CDC BRFSS 2024. Poverty thirds are unweighted averages across available states/DC. Separate axes distinguish ratios from percentages.
+
+## Standalone county scatterplot
+
+Open food_swamp.html on a local HTTP server. Obesity and income are from data/counties.csv (CDC PLACES 2025 release, 2023 crude prevalence; ACS 2019–2023 median household income). Join on five-digit FIPS. Counties with missing counts or zero grocery stores are excluded. Pearson r and least-squares fit are unweighted across displayed counties and recomputed on state selection.
+
+Sources:
+- https://www.ers.usda.gov/data-products/food-environment-atlas/
+- https://doi.org/10.3390/ijerph14111366
+
+All comparisons are descriptive, not causal.
