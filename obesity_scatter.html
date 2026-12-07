@@ -109,6 +109,11 @@ th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: 40
 thead th { background: #edf2e9; position: sticky; top: 0; font-weight: 650; }
 td, thead th:not(:first-child) { text-align: right; }
 tbody tr.selected > * { background: #e8efe5; }
+#sc-all thead th.sorted { box-shadow: inset 0 -2px 0 var(--teal); }
+#sc-all thead th button.sort-heading { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; padding: 3px 0; text-align: inherit; text-decoration: none; font: inherit; color: inherit; }
+#sc-all thead th:first-child button.sort-heading { justify-content: flex-start; }
+#sc-all thead th button.sort-heading:hover { text-decoration: underline; }
+#sc-all .sort-arrow { opacity: .75; font-size: 11px; flex-shrink: 0; }
 #sc-all button { border: 0; padding: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: #93a59a; text-underline-offset: 3px; cursor: pointer; }
 
 .methods { padding: 8px 0 36px; }
@@ -308,6 +313,8 @@ const view = {
   year: null,
   state: null,
   hover: null,
+  sortKey: "y2",
+  sortDirection: "desc",
 };
 view.year = d3.max(measures.get(view.behavior).years);
 const behaviorLabel = () => measures.get(view.behavior).label;
@@ -698,25 +705,50 @@ function renderDetails(list) {
 }
 
 function renderTable(list) {
-  const low = groupLabel(view.low), high = groupLabel(view.high);
-  id("sc-all-caption").textContent = `All states, ${view.year}, sorted by obesity gap`;
-  const columns = ["State", behaviorLabel() + " (%)", "Obesity (%)", "Behavior gap (pts)", "Obesity gap (pts)"];
-  d3.select("#sc-all thead").selectAll("tr").data([columns]).join("tr")
-    .selectAll("th").data((c) => c).join("th").attr("scope", "col").text((c) => c);
-  const sorted = [...list].sort((a, b) =>
-    (a.y2 == null) - (b.y2 == null) || d3.descending(a.y2, b.y2) || d3.ascending(a.name, b.name));
+  const columns = [
+    { key: "name", title: "State" },
+    { key: "x1", title: behaviorLabel() + " (%)" },
+    { key: "y1", title: "Obesity (%)" },
+    { key: "x2", title: "Behavior gap (pts)" },
+    { key: "y2", title: "Obesity gap (pts)" },
+  ];
+  const direction = view.sortDirection === "asc" ? "ascending" : "descending";
+  id("sc-all-caption").textContent = `All states, ${view.year}, sorted by ${columns.find(c => c.key === view.sortKey).title}, ${direction}.`;
+  const headers = d3.select("#sc-all thead").selectAll("tr").data([columns]).join("tr")
+    .selectAll("th").data(c => c, c => c.key).join("th").attr("scope", "col")
+    .classed("sorted", c => c.key === view.sortKey)
+    .attr("aria-sort", c => c.key === view.sortKey ? direction : "none");
+  const buttons = headers.selectAll("button").data(c => [c]).join("button")
+    .attr("type", "button").attr("class", "sort-heading")
+    .attr("aria-label", c => "Sort by " + c.title + ", " +
+      (c.key === view.sortKey ? (view.sortDirection === "asc" ? "descending" : "ascending") : (c.key === "name" ? "ascending" : "descending")))
+    .on("click", (event, c) => {
+      if (view.sortKey === c.key) view.sortDirection = view.sortDirection === "asc" ? "desc" : "asc";
+      else { view.sortKey = c.key; view.sortDirection = c.key === "name" ? "asc" : "desc"; }
+      renderTable(list);
+    });
+  buttons.selectAll("span.sort-title").data(c => [c]).join("span").attr("class", "sort-title").text(c => c.title);
+  buttons.selectAll("span.sort-arrow").data(c => [c]).join("span").attr("class", "sort-arrow").attr("aria-hidden", "true")
+    .text(c => c.key === view.sortKey ? (view.sortDirection === "asc" ? "▲" : "▼") : "↕");
+  const sorted = [...list].sort((a, b) => {
+    const av = a[view.sortKey], bv = b[view.sortKey];
+    const missing = v => v == null || (typeof v === "number" && !Number.isFinite(v));
+    const ma = missing(av), mb = missing(bv);
+    if (ma !== mb) return ma ? 1 : -1;
+    return (ma ? 0 : (view.sortDirection === "asc" ? d3.ascending(av, bv) : d3.descending(av, bv))) || d3.ascending(a.name, b.name);
+  });
   const rows = d3.select("#sc-all tbody").selectAll("tr").data(sorted, (d) => d.code).join((enter) => {
     const row = enter.append("tr");
     row.append("th").attr("scope", "row").append("button").attr("type", "button")
       .text((d) => d.name).on("click", (event, d) => selectState(d.code));
     for (let i = 0; i < 4; i++) row.append("td");
     return row;
-  }).order();
+  }).order().classed("selected", d => d.code === view.state);
   rows.selectAll("td").data((d) => [
     d.x1 == null ? "N/A" : one(d.x1), d.y1 == null ? "N/A" : one(d.y1),
     d.x2 == null ? "N/A" : signed(d.x2), d.y2 == null ? "N/A" : signed(d.y2),
   ]).text((v) => v);
-  rows.select("button").attr("title", "Select state to view details");
+  rows.select("th button").attr("title", "Select state to view details");
 }
 
 // ---------- Controls ----------
