@@ -299,10 +299,10 @@ rows.filter(d=> d.obesity != null)
 rows.filter(d=> d.obesity == null)
     .append('text')
     .attr('class', 'small-label')
-    .attr('x', d=> x(d.foodInsecurity) + 10)
+    .attr('x', width + 12)
     .attr('y', rowHeight/2)
     .attr('dy','0.35em')
-    .text('no 2024 obesity data');
+    .text('No 2024 obesity data');
 
 // Callout from the sketch: D.C. is the outlier that supports the food-access story
 

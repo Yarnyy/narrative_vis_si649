@@ -24,33 +24,100 @@ async function load(){
  }catch(e){rows=null;$("swamp-status").classList.add("error");$("swamp-status").textContent="Retailer data could not load. Run python3 scripts/build_food_swamp.py from the repository root to prepare the 2023 extract, or retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
  finally{loading=false;}
 }
+// Keep the SVG and keyed rows alive while sorting, as in the original chart.
+let chart=null;
+const rowHeight=15;
+const margin={top:70,right:170,bottom:50,left:230};
+const width=500, W=width+margin.left+margin.right;
+const povertyX=-84,povertyWidth=56;
+const colors={swamp:"var(--insecure)",obesity:"var(--obesity)"};
+const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+const finite=v=>Number.isFinite(v);
+const orderFor=()=>[...rows].sort((a,b)=>sort==="name"?d3.ascending(a.name,b.name):d3.descending(a[sort]??-Infinity,b[sort]??-Infinity)||d3.ascending(a.name,b.name));
 function render(){
  if(!rows)return;
- const ordered=[...rows].sort((a,b)=>sort==="name"?d3.ascending(a.name,b.name):d3.descending(a[sort]??-Infinity,b[sort]??-Infinity)||d3.ascending(a.name,b.name));
- d3.select("#swamp-sort").selectAll("button").data(sorts).join("button").attr("type","button").attr("aria-pressed",d=>String(d[0]===sort)).text(d=>d[1]).on("click",(e,d)=>{sort=d[0];render();});
- const W=980,R=17,H=ordered.length*R,top=76,left=150,povLeft=160,swLeft=305,swRight=570,obLeft=610,obRight=865;
- const swMax=d3.max(rows,d=>d.swamp)||1,obMax=Math.max(45,d3.max(rows,d=>d.obesity)||0),pmax=d3.max(rows,d=>d.poverty)||1;
- const sw=d3.scaleLinear().domain([0,swMax*1.05]).nice().range([swLeft,swRight]),ob=d3.scaleLinear().domain([0,obMax]).nice().range([obLeft,obRight]),pov=d3.scaleLinear().domain([0,pmax]).range([0,95]);
- const container=d3.select("#swamp-chart");container.selectAll("*").remove();const svg=container.append("svg").attr("viewBox","0 0 "+W+" "+(H+top+48)).attr("role","img").attr("aria-label","States ranked by "+sort+", poverty bars and separate food swamp and obesity dot columns");
- const g=svg.append("g").attr("transform","translate(0,"+top+")");
- const sortedPoverty=[...rows].sort((a,b)=>d3.descending(a.poverty,b.poverty)),n=Math.ceil(rows.length/3),thirds=[sortedPoverty.slice(0,n),sortedPoverty.slice(n,2*n),sortedPoverty.slice(2*n)];
- const bands=g.append("g");
- if(sort==="poverty")thirds.forEach((a,i)=>{const start=i*n*R;bands.append("rect").attr("x",4).attr("y",start).attr("width",W-8).attr("height",a.length*R).attr("rx",5).attr("fill",i%2===0?"var(--band)":"none");});
- for(const [scale,format] of [[sw,d=>d.toFixed(0)],[ob,d=>d+"%"]]){
-  g.append("g").attr("class","grid").attr("transform","translate(0,"+H+")").call(d3.axisBottom(scale).ticks(5).tickSize(-H).tickFormat(""));
-  g.append("g").attr("class","axis").call(d3.axisTop(scale).ticks(5).tickFormat(format));
-  g.append("g").attr("class","axis").attr("transform","translate(0,"+H+")").call(d3.axisBottom(scale).ticks(5).tickFormat(format));
+ const ordered=orderFor();
+ const buttons=d3.select("#swamp-sort").selectAll("button").data(sorts).join("button").attr("type","button").attr("aria-pressed",d=>String(d[0]===sort)).text(d=>d[1]).on("click",(e,d)=>{if(sort!==d[0]){sort=d[0];render();}});
+ if(!chart){buildChart(ordered);return;}
+ const {y,marks,yAxisG,yAxis,bands,guide,tip}=chart;
+ tip.style("opacity",0);guide.style("opacity",0);
+ y.domain(ordered.map(d=>d.abbr));
+ marks.interrupt("sort");yAxisG.interrupt("sort");bands.interrupt("sort");
+ const duration=reduced.matches?0:750;
+ const t=d3.transition("sort").duration(duration);
+ marks.transition(t).delay(d=>duration?y(d.abbr)/chart.height*250:0).attr("transform",d=>"translate(0,"+y(d.abbr)+")");
+ yAxisG.transition(t).call(yAxis);yAxisG.select(".domain").remove();
+ bands.transition(t).style("opacity",sort==="poverty"?1:0);
+}
+function buildChart(ordered){
+ const height=rows.length*rowHeight;
+ const sortedPoverty=[...rows].sort((a,b)=>d3.descending(a.poverty,b.poverty)),size=Math.ceil(rows.length/3);
+ const thirds=[0,1,2].map((i)=>({i,start:i*size,rows:sortedPoverty.slice(i*size,(i+1)*size),label:["Highest poverty third","Middle third","Lowest poverty third"][i]}));
+ const rank=new Map(sortedPoverty.map((d,i)=>[d.abbr,i+1]));
+ const byAbbr=new Map(rows.map(d=>[d.abbr,d]));
+ const swMax=d3.max(rows,d=>d.swamp)||1,obMax=Math.max(45,d3.max(rows,d=>d.obesity)||0);
+ // Separate scales, because ratios and prevalence percentages are not comparable units.
+ const sw=d3.scaleLinear().domain([0,swMax*1.05]).nice().range([0,230]);
+ const ob=d3.scaleLinear().domain([0,obMax]).nice().range([270,width]);
+ const pov=d3.scaleLinear().domain([0,d3.max(rows,d=>d.poverty)||1]).range([0,povertyWidth]);
+ const y=d3.scaleBand().domain(ordered.map(d=>d.abbr)).range([0,height]);
+ const container=d3.select("#swamp-chart");container.selectAll("*").remove();
+ const svg=container.append("svg").attr("viewBox","0 0 "+W+" "+(height+margin.top+margin.bottom)).attr("role","img").attr("aria-label","Ranked state comparison of poverty, food swamp index and adult obesity");
+ const g=svg.append("g").attr("transform","translate("+margin.left+","+margin.top+")");
+ const bands=g.append("g").attr("class","thirds").style("opacity",sort==="poverty"?1:0);
+ bands.selectAll("rect").data(thirds).join("rect").attr("x",-margin.left+8).attr("y",d=>d.start*rowHeight).attr("width",W-16).attr("height",d=>d.rows.length*rowHeight).attr("rx",6).attr("fill",d=>d.i%2===0?"var(--band)":"none");
+ const series=[{key:"swamp",scale:sw,label:"Food swamp index",tick: d3.format("~g"),format:ratio},{key:"obesity",scale:ob,label:"Adults with obesity",tick:d=>d+"%",format:pct}];
+ for(const s of series){
+   g.append("g").attr("class","grid").attr("transform","translate(0,"+height+")").call(d3.axisBottom(s.scale).ticks(5).tickSize(-height).tickFormat(""));
+   g.append("g").attr("class","axis x-axis").call(d3.axisTop(s.scale).ticks(5).tickFormat(s.tick));
+   g.append("g").attr("class","axis x-axis").attr("transform","translate(0,"+height+")").call(d3.axisBottom(s.scale).ticks(5).tickFormat(s.tick));
+   g.append("text").attr("class","axis-label").attr("x",d3.mean(s.scale.range())).attr("y",height+38).attr("text-anchor","middle").text(s.key==="swamp"?"Outlets per grocery store":"Adult obesity (%)");
+   bands.selectAll("line.avg-"+s.key).data(thirds.filter(d=>finite(d3.mean(d.rows,r=>r[s.key])))).join("line").attr("class","avg-"+s.key).attr("x1",d=>s.scale(d3.mean(d.rows,r=>r[s.key]))).attr("x2",d=>s.scale(d3.mean(d.rows,r=>r[s.key]))).attr("y1",d=>d.start*rowHeight+2).attr("y2",d=>(d.start+d.rows.length)*rowHeight-2).attr("stroke",colors[s.key]).attr("stroke-width",2).attr("stroke-dasharray","3 3").attr("opacity",.8);
  }
- for(const [x,text,anchor] of [[left,"State","end"],[povLeft,"Poverty (%)","start"],[(swLeft+swRight)/2,"Food swamp index (ratio)","middle"],[(obLeft+obRight)/2,"Adults with obesity (%)","middle"]])g.append("text").attr("class","axis-label").attr("x",x).attr("y",-36).attr("text-anchor",anchor).attr("font-weight","600").text(text);
- if(sort==="poverty")thirds.forEach((a,i)=>{const start=i*n*R;for(const [key,scale,color] of [["swamp",sw,"var(--insecure)"],["obesity",ob,"var(--obesity)"]]){const mean=d3.mean(a,d=>d[key]);if(mean==null)continue;g.append("line").attr("x1",scale(mean)).attr("x2",scale(mean)).attr("y1",start+1).attr("y2",start+a.length*R-1).attr("stroke",color).attr("stroke-width",1.8).attr("stroke-dasharray","3 3");}const aMean=d3.mean(a,d=>d.swamp),oMean=d3.mean(a,d=>d.obesity);const t=g.append("text").attr("class","small-label strong").attr("x",880).attr("y",start+14);t.append("tspan").text(["High poverty","Middle third","Low poverty"][i]);t.append("tspan").attr("x",880).attr("dy",14).text("Avg. "+ratio(aMean));t.append("tspan").attr("x",880).attr("dy",14).text("Avg. "+pct(oMean));});
- const line=g.append("g").selectAll("g").data(ordered,d=>d.abbr).join("g").attr("transform",(d,i)=>"translate(0,"+i*R+")");
- line.append("text").attr("class","small-label strong").attr("x",left).attr("y",R/2).attr("dy",".35em").attr("text-anchor","end").text(d=>d.name);
- line.append("rect").attr("x",povLeft).attr("y",4).attr("height",R-8).attr("width",d=>pov(d.poverty??0)).attr("fill","var(--povbar)").attr("rx",2);
- line.append("text").attr("class","small-label").attr("x",d=>povLeft+pov(d.poverty??0)+4).attr("y",R/2).attr("dy",".35em").text(d=>fmt(d.poverty));
- for(const [key,scale,color,pos] of [["swamp",sw,"var(--insecure)",swLeft],["obesity",ob,"var(--obesity)",obLeft]]){
- line.filter(d=>Number.isFinite(d[key])).append("circle").attr("cx",d=>scale(d[key])).attr("cy",R/2).attr("r",4.5).attr("fill",color).attr("stroke","var(--surface)").attr("stroke-width",1);
- line.filter(d=>!Number.isFinite(d[key])).append("text").attr("class","small-label").attr("x",pos+4).attr("y",R/2).attr("dy",".35em").text("N/A");
+ const labels=bands.selectAll("g.third-label").data(thirds).join("g").attr("class","third-label").attr("transform",d=>"translate("+(width+16)+","+(d.start*rowHeight+16)+")");
+ labels.append("text").attr("class","band-label").text(d=>d.label);
+ labels.append("text").attr("class","small-label").attr("y",16).text(d=>"poverty "+fmt(d3.min(d.rows,r=>r.poverty))+"–"+pct(d3.max(d.rows,r=>r.poverty)));
+ labels.append("text").attr("class","small-label strong").attr("y",34).text(d=>"avg food swamp "+ratio(d3.mean(d.rows,r=>r.swamp)));
+ labels.append("text").attr("class","small-label strong").attr("y",50).text(d=>"avg obesity "+pct(d3.mean(d.rows,r=>r.obesity)));
+ const yAxis=d3.axisLeft(y).tickSize(0).tickFormat(abbr=>byAbbr.get(abbr).name);
+ const yAxisG=g.append("g").attr("class","y-axis").attr("transform","translate("+(povertyX-8)+",0)").call(yAxis);
+ yAxisG.select(".domain").remove();
+ g.append("text").attr("class","axis-label").attr("x",povertyX).attr("y",-24).text("Poverty %");
+ const legend=g.append("g").attr("class","legend").attr("transform","translate("+(povertyX-140)+",-56)");
+ [{label:"Food swamp index",color:colors.swamp},{label:"Adults with obesity",color:colors.obesity},{label:"Poverty rate",color:"var(--povbar)",bar:true}].forEach((d,i)=>{
+   const item=legend.append("g").attr("transform","translate("+(i*190)+",0)");
+   if(d.bar)item.append("rect").attr("x",0).attr("y",-4).attr("width",14).attr("height",8).attr("rx",2).attr("fill",d.color);
+   else item.append("circle").attr("cx",6).attr("r",5).attr("fill",d.color);
+   item.append("text").attr("x",20).attr("dy",".35em").attr("class","legend-label").text(d.label);
+ });
+ const guide=g.append("rect").attr("class","guide").attr("x",povertyX-145).attr("width",width-povertyX+145).attr("height",rowHeight).attr("rx",3).style("opacity",0);
+ const marks=g.append("g").attr("class","rows").selectAll("g.row").data(rows,d=>d.abbr).join("g").attr("class","row").attr("transform",d=>"translate(0,"+y(d.abbr)+")");
+ marks.filter(d=>finite(d.poverty)).append("rect").attr("x",povertyX).attr("y",3).attr("width",d=>pov(d.poverty)).attr("height",rowHeight-6).attr("rx",2).attr("fill","var(--povbar)");
+ marks.append("text").attr("class","small-label").attr("x",d=>povertyX+pov(d.poverty??0)+4).attr("y",rowHeight/2).attr("dy",".35em").text(d=>fmt(d.poverty));
+ for(const s of series){
+   marks.filter(d=>finite(d[s.key])).append("circle").attr("cx",d=>s.scale(d[s.key])).attr("cy",rowHeight/2).attr("r",4.5).attr("fill",colors[s.key]).attr("stroke","var(--surface)").attr("stroke-width",1.5);
+   if(s.key==="swamp")marks.filter(d=>!finite(d.swamp)).append("text").attr("class","small-label").attr("x",8).attr("y",rowHeight/2).attr("dy",".35em").text("No data");
  }
- line.append("rect").attr("x",4).attr("width",W-8).attr("height",R).attr("fill","transparent").attr("tabindex",0).attr("aria-label",d=>d.name+"; poverty "+pct(d.poverty)+"; food swamp "+ratio(d.swamp)+"; obesity "+pct(d.obesity)).append("title").text(d=>d.name+"\nPoverty: "+pct(d.poverty)+"\nFood swamp: "+ratio(d.swamp)+"\nObesity: "+pct(d.obesity)+"\nComplete retailer counties: "+d.coverage+"; "+d.matched+" of "+d.reference+" matched to the 2023 county reference");
- const [high,,low]=thirds;const h=d3.mean(high,d=>d.swamp),l=d3.mean(low,d=>d.swamp),ho=d3.mean(high,d=>d.obesity),lo=d3.mean(low,d=>d.obesity);$("swamp-caption").textContent="Highest-poverty third: average food swamp index "+ratio(h)+" and obesity "+pct(ho)+". Lowest-poverty third: average food swamp index "+ratio(l)+" and obesity "+pct(lo)+".";
+ // No connector between the dots: the separate axes use different units.
+ marks.filter(d=>!finite(d.obesity)).append("text").attr("class","small-label").attr("x",width+12).attr("y",rowHeight/2).attr("dy",".35em").text("No 2024 obesity data");
+ const tip=d3.select("body").append("div").attr("class","tooltip").style("position","fixed").style("pointer-events","none").style("opacity",0);
+ function hover(event,d){
+   // Use the actual animated row position, not its destination.
+   const current=d3.select(event.currentTarget.parentNode).attr("transform");
+   guide.attr("transform",current).style("opacity",1);
+   tip.selectAll("*").remove();
+   tip.append("b").text(d.name);
+   for(const [label,value,color] of [["Poverty",pct(d.poverty)+" (rank "+rank.get(d.abbr)+" of "+rows.length+")",null],["Food swamp index",ratio(d.swamp),colors.swamp],["Adults with obesity",pct(d.obesity),colors.obesity],["Counties with complete retailer counts",String(d.coverage),null]]){
+     const r=tip.append("div").attr("class","row");if(color)r.append("span").style("color",color).text("● ");r.append("span").text(label+": "+value);
+   }
+   tip.style("opacity",1);const box=tip.node().getBoundingClientRect();
+   const px=event.clientX??event.currentTarget.getBoundingClientRect().right,py=event.clientY??event.currentTarget.getBoundingClientRect().top;
+   tip.style("left",Math.max(8,Math.min(px+16,window.innerWidth-box.width-8))+"px").style("top",Math.max(8,Math.min(py-28,window.innerHeight-box.height-8))+"px");
+ }
+ function clear(){tip.style("opacity",0);guide.style("opacity",0);}
+ marks.append("rect").attr("x",povertyX-145).attr("width",width-povertyX+145).attr("height",rowHeight).attr("fill","transparent").attr("tabindex",0).attr("aria-label",d=>d.name+"; poverty "+pct(d.poverty)+"; food swamp "+ratio(d.swamp)+"; obesity "+pct(d.obesity)).on("pointerenter pointermove focus",hover).on("pointerleave blur",clear);
+ $("metric-insecurity").addEventListener("click",clear);
+ const [high,,low]=thirds;
+ $("swamp-caption").textContent="Highest-poverty third: average food swamp index "+ratio(d3.mean(high.rows,d=>d.swamp))+" and obesity "+pct(d3.mean(high.rows,d=>d.obesity))+". Lowest-poverty third: average food swamp index "+ratio(d3.mean(low.rows,d=>d.swamp))+" and obesity "+pct(d3.mean(low.rows,d=>d.obesity))+".";
+ chart={y,marks,yAxisG,yAxis,bands,guide,tip,height};
 }

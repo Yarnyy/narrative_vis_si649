@@ -1,6 +1,6 @@
 # Experimental county food-swamp scatterplot
 
-Open food_swamp.html on a local HTTP server, or use the embedded article figure.
+Open food_swamp.html on a local HTTP server, The standalone county scatterplot is retained for testing but no longer embedded in the article. The ranked state chart contains the food swamp option.
 
 Preferred matched 2023 comparison: run `python3 scripts/build_food_swamp.py` from repository root. The script downloads the official 2023 Census CBP county ZIP and writes data/food-swamp-2023.csv. If download fails, download the ZIP manually and pass its path to the script. Alternatively unzip and choose the original TXT/CSV in the chart. Browser imports are not persisted.
 
