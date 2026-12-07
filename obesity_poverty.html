@@ -40,6 +40,9 @@
     @media (max-width: 630px) { main { width: calc(100% - 28px); } }
     h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
     .dek { color: var(--text-secondary); margin: 0 0 18px; max-width: 680px; }
+    [hidden] { display: none !important; }
+    .swamp-status { color: var(--text-secondary); font-size: 13px; margin: 8px 0; }
+    .swamp-status.error { color: #a13a23; }
     .controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 8px; }
     .lbl { color: var(--text-secondary); font-size: 14px; margin-right: 6px; }
     .seg { display: inline-flex; flex-wrap: wrap; }
@@ -93,6 +96,8 @@
 
   <p id="load-error">The data did not load. Refresh this page, or use a local HTTP server rather than opening the HTML file directly.</p>
 
+  <div class="controls"><span><span class="lbl">Compare obesity with</span><span class="seg" role="group" aria-label="Food environment metric"><button type="button" id="metric-insecurity" aria-pressed="true">Food insecurity</button><button type="button" id="metric-swamp" aria-pressed="false">Food swamp index</button></span></span></div>
+  <section id="insecurity-view">
   <div class="controls">
     <span><span class="lbl">Sort states by</span><span class="seg" id="sort" role="group" aria-label="Sort states by"></span></span>
   </div>
@@ -102,6 +107,17 @@
   <p class="caption" id="caption"></p>
   <p class="note">Hover a row for exact values. Shaded bands split the states into thirds by poverty (17 states each); the short vertical marks show each third's average. Bands appear only when sorted by poverty.</p>
 
+  </section>
+  <section id="swamp-view" hidden>
+    <p class="dek">Compare poverty, food swamp intensity and obesity across states. The two dot columns have separate scales.</p>
+    <div class="controls"><span><span class="lbl">Sort states by</span><span class="seg" id="swamp-sort" role="group" aria-label="Sort states by"></span></span></div>
+    <p id="swamp-status" class="swamp-status" role="status" aria-live="polite"></p>
+    <div id="swamp-chart" class="chart"></div>
+    <p id="swamp-caption" class="caption"></p>
+    <p class="note">Food swamp index = (fast-food restaurants + convenience stores) ÷ grocery stores. Ratios aggregate counts from counties with complete retailer data; coverage varies by state. Higher ratios mean more fast-food and convenience outlets per grocery store. Poverty-third averages weight each available state equally.</p>
+    <p class="note">Source: <a href="https://www.ers.usda.gov/data-products/food-environment-atlas/">USDA Food Environment Atlas</a> (2020 counts, 2025 release), or the locally prepared <a href="https://www.census.gov/data/datasets/2023/econ/cbp/2023-cbp.html">2023 Census County Business Patterns</a> extract when available. See <a href="FOOD-SWAMP-DATA.md">data notes</a>. The chart does not establish causation.</p>
+    <button type="button" id="swamp-retry" hidden>Retry loading food swamp data</button>
+  </section>
   <footer>
     <b>Sources</b>
     <ul>
@@ -117,5 +133,6 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <!-- type="module" so visualization.js can use top-level await, like the workshop assignment -->
 <script type="module" src="poverty-visualization.js"></script>
+<script type="module" src="poverty-food-swamp.js"></script>
 </body>
 </html>

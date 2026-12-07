@@ -11,3 +11,6 @@ If no local snapshot exists, the page attempts USDA Food Environment Atlas 2025 
 Obesity and income are existing data/counties.csv (CDC PLACES 2025 release, 2023 crude prevalence; ACS 2019–2023 median household income). Join by five-digit FIPS; changed boundaries are not guessed. Income colors use fixed <$60k, $60–<$90k, ≥$90k bins. Pearson r and least-squares fit are unweighted across displayed counties and recomputed on state selection. This is exploratory, not causal. See COUNTY-DATA.md.
 
 Sources: https://www.census.gov/data/datasets/2023/econ/cbp/2023-cbp.html ; https://www.ers.usda.gov/data-products/food-environment-atlas/ ; https://doi.org/10.3390/ijerph14111366
+
+## Ranked state chart toggle
+The food insecurity chart has a Food swamp index option. It sums available complete county retailer counts by state before calculating the ratio, so this is a coverage-limited estimate, not an official statewide total. The chart reports how many counties contribute and their overlap with the existing county reference. Obesity and poverty retain the original 2024/2023 measures. Separate ratio and percentage axes avoid comparing unlike units. The USDA fast-food service is Restaurants25_FastFood layer 3.
