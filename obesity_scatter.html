@@ -241,7 +241,7 @@ tbody tr.selected > * { background: #e8efe5; }
       <div class="details-table" id="sc-details-table">
         <div class="detail-options"><label><input type="checkbox" id="sc-show-stats" aria-controls="sc-detail"> Show confidence intervals &amp; sample sizes</label></div>
         <div class="table-scroll flat"><table id="sc-detail"><caption class="sr" id="sc-detail-caption"></caption><thead></thead><tbody></tbody></table></div>
-        <p class="tiny" id="sc-gap-note">Gap = lower-income rate minus higher-income rate.</p>
+        <p class="tiny" id="sc-gap-note">Income gap = lower-income rate minus higher-income rate. pp = percentage points.</p>
       </div>
     </div>
 
@@ -296,7 +296,7 @@ const one = d3.format(".1f");
 const id = (key) => document.getElementById(key);
 const pct = (v) => (Number.isFinite(v) ? one(v) + "%" : "N/A");
 const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + one(Math.abs(v));
-const pts = (v) => (Number.isFinite(v) ? signed(v) + " pts" : "N/A");
+const pts = (v) => (Number.isFinite(v) ? signed(v) + " pp" : "N/A");
 const rText = (r) => (r == null ? "N/A" : "r = " + (r < 0 ? "−" : "") + d3.format(".2f")(Math.abs(r)));
 const ciText = (row) => (ok(row) && Number.isFinite(row.lo) && Number.isFinite(row.hi) ? one(row.lo) + "–" + one(row.hi) + "%" : "");
 const nText = (row) => (ok(row) && Number.isFinite(row.n) ? "n = " + d3.format(",d")(row.n) : "");
@@ -671,7 +671,7 @@ function renderDetails(list) {
     ? `Obesity gap rank: ${place + 1} of ${ranked.length} states (highest to lowest).`
     : "";
 
-  const columns = ["Measure", "All adults", low, high, "Gap"];
+  const columns = ["Measure", "All adults", low, high, "Income gap (pp)"];
   d3.select("#sc-detail thead").selectAll("tr").data([columns]).join("tr")
     .selectAll("th").data((c) => c).join("th").attr("scope", "col").text((c) => c);
 
@@ -699,7 +699,7 @@ function renderDetails(list) {
       const est = [r.all, r.lo, r.hi][i];
       cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI: " + ciText(est), nText(est)]);
     } else {
-      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["Approx. 95% CI: ±" + one(r.hw) + " pts"] : []);
+      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["Approx. 95% CI: ±" + one(r.hw) + " pp"] : []);
     }
   });
 }
@@ -709,8 +709,8 @@ function renderTable(list) {
     { key: "name", title: "State" },
     { key: "x1", title: behaviorLabel() + " (%)" },
     { key: "y1", title: "Obesity (%)" },
-    { key: "x2", title: "Behavior gap (pts)" },
-    { key: "y2", title: "Obesity gap (pts)" },
+    { key: "x2", title: "Behavior gap (pp)" },
+    { key: "y2", title: "Obesity gap (pp)" },
   ];
   const direction = view.sortDirection === "asc" ? "ascending" : "descending";
   id("sc-all-caption").textContent = `All states, ${view.year}, sorted by ${columns.find(c => c.key === view.sortKey).title}, ${direction}.`;
