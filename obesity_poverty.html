@@ -91,8 +91,8 @@
 <main>
   <a class="home-back" id="home-back" href="index.html" hidden>← Back to home</a>
   <script>if (window.self === window.top && !new URLSearchParams(location.search).has("embed")) document.getElementById("home-back").hidden = false;</script>
-  <h1>As poverty rises, so do food insecurity and obesity</h1>
-  <p class="dek">States are ranked from the highest poverty rate (top) to the lowest (bottom). If being poor makes healthy food harder to afford, both dots should sit farther right near the top of the list.</p>
+  <h1>Poverty, food insecurity, and obesity</h1>
+  <p class="dek">States are ranked by poverty by default. Compare household food insecurity or food swamp intensity with adult obesity prevalence.</p>
 
   <p id="load-error">The data did not load. Refresh this page, or use a local HTTP server rather than opening the HTML file directly.</p>
 
@@ -125,7 +125,7 @@
       <li>Food insecurity: USDA Economic Research Service, Food Environment Atlas (2025 release). Percent of households food insecure, 2021–23 average.</li>
       <li>Obesity: CDC Behavioral Risk Factor Surveillance System, 2024, via the Nutrition, Physical Activity, and Obesity data portal. Tennessee has no 2024 estimate.</li>
     </ul>
-    State averages show a pattern across states, not what happens to individual people, and do not prove cause.
+    Food insecurity measures limited or uncertain household access to adequate food due to insufficient resources (<a href="https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/definitions-of-food-security">USDA definition</a>). Food swamps describe a relative abundance of outlets commonly selling less nutritious foods (<a href="https://doi.org/10.3390/ijerph14111366">Cooksey-Stowers et al., 2017</a>). State-level comparisons are descriptive, not causal.
     <p>Visualization and source data: <a href="https://github.com/Yarnyy/SI-649-Visualization-code">Original project repository</a>.</p>
   </footer>
 </main>
