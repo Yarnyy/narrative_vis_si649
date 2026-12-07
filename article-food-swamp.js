@@ -16,19 +16,16 @@ function describe(rows){
  const avgs=thirds.map(t=>d3.mean(t,d=>finite(d.swamp)?d.swamp:undefined));
  const ms=rows.find(d=>d.abbr==="MS"),nj=rows.find(d=>d.abbr==="NJ"),nv=rows.find(d=>d.abbr==="NV"),wv=rows.find(d=>d.abbr==="WV");
  const ranks=rows.filter(d=>finite(d.swamp)).sort((a,b)=>b.swamp-a.swamp);
+ const rp=pearson(rows,"swamp","poverty"),ro=pearson(rows,"swamp","obesity");
+ const direction=r=>r>0?"positive":r<0?"negative":"zero";
+ const correlations=finite(rp)&&finite(ro)? " Across states, the food swamp index has a "+direction(rp)+" correlation with poverty (r = "+fmt(rp,2)+") and a "+direction(ro)+" correlation with obesity (r = "+fmt(ro,2)+").":"";
  if(avgs.every(finite)&&[ms,nj,nv,wv].every(d=>d&&finite(d.swamp)&&finite(d.obesity))){
   const first=avgs[0]>avgs[1]&&avgs[1]>avgs[2]?"Switching to the food swamp index reveals a similar pattern.":"The food swamp index adds another perspective.";
   const msRank=ranks[0]===ms?"the highest food swamp index":"a food swamp index of "+fmt(ms.swamp);
   const njRank=ranks[ranks.length-2]===nj?"the second-lowest food swamp index":"a food swamp index of "+fmt(nj.swamp);
-  document.getElementById("food-swamp-analysis").textContent=first+" The highest-poverty third of states averaged "+fmt(avgs[0])+" fast-food restaurants or convenience stores per grocery store, compared with "+fmt(avgs[1])+" in the middle third and "+fmt(avgs[2])+" in the lowest-poverty third. Mississippi had "+msRank+(ranks[0]===ms?" ("+fmt(ms.swamp)+":1)":"")+" and the second-highest obesity rate ("+fmt(ms.obesity)+"%) in 2024. New Jersey had "+njRank+(ranks[ranks.length-2]===nj?" ("+fmt(nj.swamp)+":1)":"")+" and one of the lowest obesity rates ("+fmt(nj.obesity)+"%). However, the pattern is not universal: Nevada had "+fmt(nv.swamp)+" outlets per grocery store but an obesity rate of "+fmt(nv.obesity)+"%, while West Virginia had the highest obesity rate ("+fmt(wv.obesity)+"%) with "+fmt(wv.swamp)+" outlets per grocery store.";
+  document.getElementById("food-swamp-analysis").textContent=first+" The highest-poverty third of states averaged "+fmt(avgs[0])+" fast-food restaurants or convenience stores per grocery store, compared with "+fmt(avgs[1])+" in the middle third and "+fmt(avgs[2])+" in the lowest-poverty third."+correlations+" Mississippi had "+msRank+(ranks[0]===ms?" ("+fmt(ms.swamp)+":1)":"")+" and the second-highest obesity rate ("+fmt(ms.obesity)+"%) in 2024. New Jersey had "+njRank+(ranks[ranks.length-2]===nj?" ("+fmt(nj.swamp)+":1)":"")+" and one of the lowest obesity rates ("+fmt(nj.obesity)+"%). However, the pattern is not universal: Nevada had "+fmt(nv.swamp)+" outlets per grocery store but an obesity rate of "+fmt(nv.obesity)+"%, while West Virginia had the highest obesity rate ("+fmt(wv.obesity)+"%) with "+fmt(wv.swamp)+" outlets per grocery store.";
  }
- const rp=pearson(rows,"swamp","poverty"),ro=pearson(rows,"swamp","obesity");
- if(finite(rp)&&finite(ro)){
-  const p=document.getElementById("food-swamp-correlations");
-  const direction=r=>r>0?"positive":r<0?"negative":"zero";
-  p.textContent="Across states, the food swamp index has a "+direction(rp)+" correlation with poverty (r = "+fmt(rp,2)+") and a "+direction(ro)+" correlation with obesity (r = "+fmt(ro,2)+"). "+(rp>0&&ro>0?"States with more fast-food and convenience outlets per grocery store tend to have higher poverty and obesity rates.":"These comparisons help show how the local retail environment relates to poverty and obesity.");
-  p.hidden=false;
- }
+
 }
 if(frame){
  const request=()=>frame.contentWindow?.postMessage({type:"request-food-swamp-state-rows"},location.origin);
