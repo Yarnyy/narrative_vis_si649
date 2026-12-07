@@ -89,13 +89,12 @@ select:focus { outline: none; border-color: var(--teal); }
 .detail-options { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .detail-options label { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px; cursor: pointer; }
 .detail-options input { margin: 0; accent-color: var(--teal); }
-#sc-detail td .stat-detail, #sc-ci-note { display: none; }
-.details-table.show-statistics #sc-detail td .stat-detail { display: block; }
-.details-table.show-statistics #sc-ci-note { display: block; }
-#sc-detail td .stat-detail { white-space: nowrap; line-height: 1.4; }
-#sc-gap-note, #sc-ci-note { margin-top: 6px; }
+#sc-gap-note { margin-top: 6px; }
 #sc-detail td .big { display: block; color: var(--ink); font-weight: 650; }
 #sc-detail td .small { display: block; color: var(--faint); font-size: 11px; }
+#sc-detail td .small.stat-detail { display: none; white-space: nowrap; line-height: 1.4; }
+#sc-details-table:has(#sc-show-stats:checked) #sc-detail td .small.stat-detail { display: block; }
+#sc-details-table.show-statistics #sc-detail td .small.stat-detail { display: block; }
 #sc-detail th[scope="row"] { font-weight: 650; }
 #sc-detail th[scope="row"] .small { display: block; color: var(--faint); font-weight: 400; font-size: 11px; }
 #sc-detail tbody tr.us-row > * { background: #f8faf5; }
@@ -235,10 +234,9 @@ tbody tr.selected > * { background: #e8efe5; }
         <p class="tiny" id="sc-rank"></p>
       </div>
       <div class="details-table" id="sc-details-table">
-        <div class="detail-options"><label><input type="checkbox" id="sc-show-stats" aria-controls="sc-detail sc-ci-note"> Show confidence intervals &amp; sample sizes</label></div>
+        <div class="detail-options"><label><input type="checkbox" id="sc-show-stats" aria-controls="sc-detail"> Show confidence intervals &amp; sample sizes</label></div>
         <div class="table-scroll flat"><table id="sc-detail"><caption class="sr" id="sc-detail-caption"></caption><thead></thead><tbody></tbody></table></div>
         <p class="tiny" id="sc-gap-note">Gap = lower-income rate minus higher-income rate.</p>
-        <p class="tiny" id="sc-ci-note">Income-group estimates use smaller samples. Gap confidence intervals are approximate and assume independent samples; intervals that include zero do not establish a clear difference.</p>
       </div>
     </div>
 
@@ -694,7 +692,7 @@ function renderDetails(list) {
       const est = [r.all, r.lo, r.hi][i];
       cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI: " + ciText(est), nText(est)]);
     } else {
-      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["95% CI: ≈ ±" + one(r.hw) + " pts"] : []);
+      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["Approx. 95% CI: ±" + one(r.hw) + " pts"] : []);
     }
   });
 }
@@ -722,9 +720,11 @@ function renderTable(list) {
 }
 
 // ---------- Controls ----------
-id("sc-show-stats").addEventListener("change", event => {
-  id("sc-details-table").classList.toggle("show-statistics", event.target.checked);
-});
+const syncStatsVisibility = () => {
+  id("sc-details-table").classList.toggle("show-statistics", id("sc-show-stats").checked);
+};
+id("sc-show-stats").addEventListener("change", syncStatsVisibility);
+syncStatsVisibility();
 function options(selector, pairs) {
   d3.select(selector).selectAll("option").data(pairs, (d) => d[0]).join("option")
     .attr("value", (d) => d[0]).text((d) => d[1]);
