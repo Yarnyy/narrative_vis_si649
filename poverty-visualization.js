@@ -498,6 +498,6 @@ d3.select('#caption').html(
     `In the <b>highest-poverty third</b> of states, an average of <b>${high.avgFood.toFixed(1)}%</b> of households are food insecure and ` +
     `<b>${high.avgObesity.toFixed(1)}%</b> of adults have obesity. In the <b>lowest-poverty third</b>, those averages fall to ` +
     `<b>${low.avgFood.toFixed(1)}%</b> and <b>${low.avgObesity.toFixed(1)}%</b>. ` +
-    `The District of Columbia illustrates an exception, with relatively high poverty but low food insecurity and obesity. These comparisons do not establish a causal pathway.`
+    `The District of Columbia illustrates an exception, with relatively high poverty but low food insecurity and obesity.`
 );
 

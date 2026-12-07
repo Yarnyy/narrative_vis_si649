@@ -2,7 +2,7 @@ import {loadRetailers,aggregateStates} from "./food-swamp-data.js";
 const $=id=>document.getElementById(id);
 const fmt=v=>Number.isFinite(v)?v.toFixed(1):"N/A", pct=v=>Number.isFinite(v)?fmt(v)+"%":"N/A", ratio=v=>Number.isFinite(v)?fmt(v)+" : 1":"N/A";
 const num=v=>v==null||String(v).trim()===""?null:Number(v);
-let rows=null,year=null,source="",sort="poverty",loading=false;
+let rows=null,sort="poverty",loading=false;
 const sorts=[["poverty","Poverty"],["swamp","Food swamp index"],["obesity","Obesity"],["name","A–Z"]];
 const title=document.querySelector("main > h1"),dek=document.querySelector("main > .dek"),oldTitle=title.textContent,oldDek=dek.textContent;
 function toggle(swamp){
@@ -13,15 +13,15 @@ function toggle(swamp){
 }
 $("metric-insecurity").addEventListener("click",()=>toggle(false));$("metric-swamp").addEventListener("click",()=>toggle(true));$("swamp-retry").addEventListener("click",load);
 async function load(){
- loading=true;$("swamp-retry").hidden=true;$("swamp-status").classList.remove("error");$("swamp-status").textContent="Loading retailer counts…";
+ loading=true;$("swamp-status").hidden=false;$("swamp-retry").hidden=true;$("swamp-status").classList.remove("error");$("swamp-status").textContent="Loading retailer counts…";
  try{
  const [states,ref,retail]=await Promise.all([d3.csv("data/poverty/states.csv"),d3.csv("data/counties.csv"),loadRetailers()]);
- const counts=aggregateStates(retail.counts,ref);year=retail.year;source=retail.source;
+ const counts=aggregateStates(retail.counts,ref);
  rows=states.map(s=>{const t=counts.get(s.abbr);return {abbr:s.abbr,name:s.name,poverty:num(s.poverty),obesity:num(s.obesity),swamp:t?.index??null,coverage:t?.complete??0,matched:t?.matched??0,reference:t?.reference??0,fast:t?.fast??0,convenience:t?.convenience??0,grocery:t?.grocery??0};});
  const n=rows.filter(r=>Number.isFinite(r.swamp)).length;if(!n)throw Error("No valid state ratios");
- $("swamp-status").textContent=source+" · Retail counts "+year+" · Poverty 2023 · Obesity 2024 · "+n+" of "+rows.length+" states/DC with usable retailer data";
+ $("swamp-status").textContent="";$("swamp-status").hidden=true;
  render();
- }catch(e){rows=null;$("swamp-status").classList.add("error");$("swamp-status").textContent="USDA retailer data could not load. Please retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
+ }catch(e){rows=null;$("swamp-status").hidden=false;$("swamp-status").classList.add("error");$("swamp-status").textContent="USDA retailer data could not load. Please retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
  finally{loading=false;}
 }
 // Keep the SVG and keyed rows alive while sorting, as in the original chart.
@@ -118,6 +118,6 @@ function buildChart(ordered){
  marks.append("rect").attr("x",povertyX-145).attr("width",width-povertyX+145).attr("height",rowHeight).attr("fill","transparent").attr("tabindex",0).attr("aria-label",d=>d.name+"; poverty "+pct(d.poverty)+"; food swamp "+ratio(d.swamp)+"; obesity "+pct(d.obesity)).on("pointerenter pointermove focus",hover).on("pointerleave blur",clear);
  $("metric-insecurity").addEventListener("click",clear);
  const [high,,low]=thirds;
- $("swamp-caption").textContent="Highest-poverty third: average food swamp index "+ratio(d3.mean(high.rows,d=>d.swamp))+" and obesity "+pct(d3.mean(high.rows,d=>d.obesity))+". Lowest-poverty third: average food swamp index "+ratio(d3.mean(low.rows,d=>d.swamp))+" and obesity "+pct(d3.mean(low.rows,d=>d.obesity))+".";
+ $("swamp-caption").innerHTML=`In the <b>highest-poverty third</b> of states, there are an average of <b>${fmt(d3.mean(high.rows,d=>d.swamp))}</b> fast-food restaurants or convenience stores per grocery store, and <b>${pct(d3.mean(high.rows,d=>d.obesity))}</b> of adults have obesity. In the <b>lowest-poverty third</b>, the corresponding averages are <b>${fmt(d3.mean(low.rows,d=>d.swamp))}</b> outlets per grocery store and <b>${pct(d3.mean(low.rows,d=>d.obesity))}</b> adult obesity.`;
  chart={y,marks,yAxisG,yAxis,bands,guide,tip,height};
 }

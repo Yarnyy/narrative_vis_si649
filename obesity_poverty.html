@@ -110,23 +110,24 @@
   </section>
   <section id="swamp-view" hidden>
     <div class="controls"><span><span class="lbl">Sort states by</span><span class="seg" id="swamp-sort" role="group" aria-label="Sort states by"></span></span></div>
-    <p id="swamp-status" class="swamp-status" role="status" aria-live="polite"></p>
+    <p id="swamp-status" class="swamp-status" role="status" aria-live="polite" hidden></p>
     <div id="swamp-chart" class="chart"></div>
     <p id="swamp-caption" class="caption"></p>
     <p class="note">Hover a row for exact values. Shaded bands and dashed averages appear when sorted by poverty.</p>
     <p class="note">Food swamp index = (fast-food restaurants + convenience stores) ÷ grocery stores. Ratios aggregate counts from counties with complete retailer data; coverage varies by state. Higher ratios mean more fast-food and convenience outlets per grocery store. Poverty-third averages weight each available state equally.</p>
-    <p class="note">Source: <a href="https://www.ers.usda.gov/data-products/food-environment-atlas/">USDA Food Environment Atlas</a> (2020 retailer counts, 2025 release). See <a href="FOOD-SWAMP-DATA.md">data notes</a>. The chart does not establish causation.</p>
+
     <button type="button" id="swamp-retry" hidden>Retry loading food swamp data</button>
   </section>
   <footer>
     <b>Sources</b>
     <ul>
       <li>Poverty: U.S. Census Bureau, Small Area Income and Poverty Estimates (SAIPE), 2023, as published in a USDA Economic Research Service poverty report. Percent of people of all ages in poverty.</li>
-      <li>Food insecurity: USDA Economic Research Service, Food Environment Atlas (2025 release). Percent of households food insecure, 2021–23 average.</li>
+      <li>Food insecurity: <a href="https://www.ers.usda.gov/data-products/food-environment-atlas/">USDA Food Environment Atlas</a>. Percentage of households experiencing food insecurity, 2021–2023 average.</li>
+      <li>Food swamp index: 2020 fast-food, convenience store, and grocery store counts from the same USDA Food Environment Atlas (2025 edition). See <a href="FOOD-SWAMP-DATA.md" target="_blank" rel="noopener noreferrer">data notes</a>.</li>
       <li>Obesity: CDC Behavioral Risk Factor Surveillance System, 2024, via the Nutrition, Physical Activity, and Obesity data portal. Tennessee has no 2024 estimate.</li>
     </ul>
-    Food insecurity measures limited or uncertain household access to adequate food due to insufficient resources (<a href="https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/definitions-of-food-security">USDA definition</a>). Food swamps describe a relative abundance of outlets commonly selling less nutritious foods (<a href="https://doi.org/10.3390/ijerph14111366">Cooksey-Stowers et al., 2017</a>). State-level comparisons are descriptive, not causal.
-    <p>Visualization and source data: <a href="https://github.com/Yarnyy/SI-649-Visualization-code">Original project repository</a>.</p>
+    Food insecurity measures limited or uncertain household access to adequate food due to insufficient resources (<a href="https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/definitions-of-food-security">USDA definition</a>). Food swamps describe a relative abundance of outlets commonly selling less nutritious foods (<a href="https://doi.org/10.3390/ijerph14111366">Cooksey-Stowers et al., 2017</a>). These comparisons reflect differences between states rather than individual experiences.
+
   </footer>
 </main>
 
