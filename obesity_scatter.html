@@ -50,7 +50,7 @@ select:focus { outline: none; border-color: var(--teal); }
 .chart { min-width: 0; padding: 16px 18px 4px 26px; }
 .chart + .chart { border-left: 1px solid var(--line); padding-left: 22px; }
 .chart h3 { font: 650 16px/1.3 var(--sans); letter-spacing: -0.02em; margin-top: 3px; }
-.chart figcaption .tiny { margin-top: 2px; min-height: 72px; }
+.chart figcaption .tiny { margin-top: 2px; min-height: 54px; }
 @media (max-width: 900px) { .chart figcaption .tiny { min-height: 0; } }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; margin-top: 4px; }
 .grid line { stroke: #e3e9e1; }
@@ -152,7 +152,7 @@ tbody tr.selected > * { background: #e8efe5; }
 
   <section class="plate" id="scatter-dashboard" aria-labelledby="sc-heading">
     <div class="figure-head">
-      <h2 id="sc-heading">Do health behaviors track obesity, and its income gap?</h2>
+      <h2 id="sc-heading">How do health behaviors relate to obesity and income gaps?</h2>
       <p id="sc-sub"></p>
     </div>
 
@@ -179,12 +179,12 @@ tbody tr.selected > * { background: #e8efe5; }
         <p class="tile-note" id="tile-r2-note"></p>
       </div>
       <div class="tile">
-        <span class="label">Lower income, more obesity</span>
+        <span class="label">States with higher obesity at lower incomes</span>
         <div class="tile-value" id="tile-share"></div>
         <p class="tile-note" id="tile-share-note"></p>
       </div>
       <div class="tile">
-        <span class="label">States in gap chart</span>
+        <span class="label">States in income-gap chart</span>
         <div class="tile-value" id="tile-count"></div>
         <p class="tile-note" id="tile-missing"></p>
       </div>
@@ -212,7 +212,7 @@ tbody tr.selected > * { background: #e8efe5; }
       <span><i class="key-dot"></i>State</span>
       <span><i class="key-dot selected"></i>Selected state</span>
       <span><i class="key-diamond"></i>U.S. estimate</span>
-      <span><i class="key-fit"></i>Least-squares line</span>
+      <span><i class="key-fit"></i>Trend line</span>
       <span><i class="key-zero"></i>No gap</span>
     </p>
 
@@ -230,14 +230,14 @@ tbody tr.selected > * { background: #e8efe5; }
     </div>
 
     <details class="table-disclosure">
-      <summary>Read every state's values as a table</summary>
+      <summary>View data for all states</summary>
       <div class="table-scroll"><table id="sc-all"><caption class="sr" id="sc-all-caption"></caption><thead></thead><tbody></tbody></table></div>
     </details>
   </section>
 
   <footer class="methods">
     <div class="sources"><a target="_blank" rel="noopener noreferrer" href="https://catalog.data.gov/dataset/nutrition-physical-activity-and-obesity-behavioral-risk-factor-surveillance-system">CDC survey data</a></div>
-    <p class="tiny methods-note">Each dot is a state's published survey estimate. Correlations compare states, not individual people, and do not show that a behavior causes obesity. Income-group estimates rest on smaller samples, so their gaps are less certain than the all-adult rates.</p>
+    <p class="tiny methods-note">The charts compare survey estimates across states, not individuals. Correlation does not imply causation. Estimates by income group are generally less precise because they use smaller samples.</p>
   </footer>
 </main>
 <div id="tooltip" class="tip" role="tooltip" hidden><b id="tip-title"></b><div class="tip-rows" id="tip-rows"></div><small id="tip-note"></small></div>
@@ -383,7 +383,7 @@ function tipFor(code) {
       ["Behavior gap", pts(d.x2)],
       ["Obesity gap", pts(d.y2)],
     ],
-    note: "Gap = " + groupLabel(view.low) + " minus " + groupLabel(view.high) + ". Click to see the estimates.",
+    note: "Gaps are lower-income rates minus higher-income rates. Click to view details.",
   };
 }
 
@@ -466,8 +466,8 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
     .attr("x1", (d) => (d === "v" ? x(0) : M.left)).attr("x2", (d) => (d === "v" ? x(0) : W - M.right))
     .attr("y1", (d) => (d === "v" ? M.top : y(0))).attr("y2", (d) => (d === "v" ? H - M.bottom : y(0)));
   const notes = chart.gap ? [
-    { text: groupLabel(view.low) + " higher on both ↗", x: W - M.right - 6, y: M.top + 14, anchor: "end" },
-    { text: "↙ " + groupLabel(view.high) + " higher on both", x: M.left + 6, y: H - M.bottom - 8, anchor: "start" },
+    { text: "Both rates higher in the lower-income group ↗", x: W - M.right - 6, y: M.top + 14, anchor: "end" },
+    { text: "↙ Both rates higher in the higher-income group", x: M.left + 6, y: H - M.bottom - 8, anchor: "start" },
   ] : [];
   chart.corners.selectAll("text").data(notes).join("text")
     .attr("x", (d) => d.x).attr("y", (d) => d.y).attr("text-anchor", (d) => d.anchor).text((d) => d.text);
@@ -547,9 +547,9 @@ function renderText() {
   const m = measures.get(view.behavior), low = groupLabel(view.low), high = groupLabel(view.high);
   id("sc-sub").textContent = `${m.label} · ${view.year} · ${low} vs. ${high}`;
   id("c1-title").textContent = `${m.label} vs. adult obesity`;
-  id("c1-help").textContent = "Each dot represents a state. The horizontal axis shows how common the selected health behavior is among adults, and the vertical axis shows adult obesity prevalence.";
-  id("c2-title").textContent = `Income gap: ${low} minus ${high}`;
-  id("c2-help").textContent = `Each dot represents a state. Both axes show percentage-point differences between the selected income groups. Right of zero means the behavior is more common in the ${low} group; above zero means obesity is more common in that group. Negative values mean higher prevalence in the ${high} group.`;
+  id("c1-help").textContent = "Each dot represents a state, comparing the prevalence of the selected health behavior with adult obesity prevalence.";
+  id("c2-title").textContent = "Health behavior and obesity gaps by income";
+  id("c2-help").textContent = "Each dot represents a state. Gaps are lower-income rates minus higher-income rates, in percentage points. Positive values indicate higher rates in the lower-income group.";
 }
 
 function renderTiles(list) {
@@ -557,21 +557,21 @@ function renderTiles(list) {
   id("tile-r1").textContent = rText(f1.r);
   id("tile-r1-note").textContent = `${strength(f1.r)} · ${f1.n} states`;
   id("tile-r2").textContent = rText(f2.r);
-  id("tile-r2-note").textContent = `${strength(f2.r)} between the two gaps · ${f2.n} states`;
+  id("tile-r2-note").textContent = `${strength(f2.r)} · ${f2.n} states`;
 
   const gaps = list.map((d) => d.y2).filter((v) => v != null);
   const higher = gaps.filter((v) => v > 0).length;
   id("tile-share").textContent = gaps.length ? `${higher} of ${gaps.length}` : "N/A";
   id("tile-share-note").textContent = gaps.length
-    ? `states where ${groupLabel(view.low)} has more obesity · median gap ${pts(d3.median(gaps))}`
-    : "No state has both income estimates";
+    ? `Median obesity gap: ${pts(d3.median(gaps))}`
+    : "No states have obesity estimates for both groups.";
 
   const plotted = new Set(charts[1].plotted.map((d) => d.code));
   const missing = stateList.filter((s) => !plotted.has(s.code));
   id("tile-count").textContent = `${plotted.size} of ${stateList.length}`;
   id("tile-missing").textContent = missing.length
-    ? "Missing an estimate: " + missing.map((s) => s.name).join(", ")
-    : "Every state has all four income estimates";
+    ? "Incomplete data: " + missing.map((s) => s.name).join(", ")
+    : "Complete data for all states.";
 }
 
 function cell(td, big, small) {
@@ -587,12 +587,12 @@ function renderDetails(list) {
   id("sc-detail-caption").textContent = `Estimates for ${d.name} and the United States, ${view.year}`;
 
   id("sc-summary").textContent = d.y2 != null
-    ? `In ${view.year}, ${pct(d.oLow.value)} of adults in the ${low} group had obesity, compared with ${pct(d.oHigh.value)} in the ${high} group: a gap of ${pts(d.y2)}.`
-    : `The CDC did not publish obesity estimates for both income groups in ${d.name} in ${view.year}.`;
+    ? `In ${view.year}, obesity prevalence was ${pct(d.oLow.value)} in the lower-income group and ${pct(d.oHigh.value)} in the higher-income group (gap: ${pts(d.y2)}).`
+    : `Obesity estimates for both income groups are unavailable for ${d.name} in ${view.year}.`;
   const ranked = list.filter((p) => p.y2 != null).sort((a, b) => d3.descending(a.y2, b.y2));
   const place = ranked.findIndex((p) => p.code === code);
   id("sc-rank").textContent = place >= 0
-    ? `Obesity gap: ${place === 0 ? "largest" : ordinal(place + 1) + " largest"} of ${ranked.length} states this year.`
+    ? `Obesity gap rank: ${place + 1} of ${ranked.length} states (highest to lowest).`
     : "";
 
   const columns = ["Measure", "All adults", low, high, "Gap"];
@@ -627,7 +627,7 @@ function renderDetails(list) {
     }
   });
   id("sc-gap-note").textContent =
-    `Gap = ${low} minus ${high}. The ± range is an approximate 95% interval that treats the two income groups as independent samples; gaps whose range crosses zero could be chance.`;
+    "Gaps are lower-income rates minus higher-income rates. The approximate 95% confidence intervals assume independent samples. Intervals that include zero do not establish a clear difference.";
 }
 
 function renderTable(list) {
@@ -649,7 +649,7 @@ function renderTable(list) {
     d.x1 == null ? "N/A" : one(d.x1), d.y1 == null ? "N/A" : one(d.y1),
     d.x2 == null ? "N/A" : signed(d.x2), d.y2 == null ? "N/A" : signed(d.y2),
   ]).text((v) => v);
-  rows.select("button").attr("title", `Gap = ${low} minus ${high}`);
+  rows.select("button").attr("title", "Select state to view details");
 }
 
 // ---------- Controls ----------
@@ -711,7 +711,7 @@ function render() {
   renderChart(charts[0], list, nation, domainFor("x1"), domainFor("y1"),
     `${b} (% of adults)`, "Adults with obesity (%)");
   renderChart(charts[1], list, nation, domainFor("x2", true), domainFor("y2", true),
-    `Gap in ${b.toLowerCase()} (pts)`, "Gap in obesity (pts)");
+    `${b} gap (pp)`, "Obesity gap (pp)");
   renderText();
   renderTiles(list);
   renderDetails(list);
