@@ -536,8 +536,8 @@ thead th {
 #map-table th:nth-child(2), #map-table td:nth-child(2) { text-align: left; }
 #map-table th button.sort-heading { justify-content: center; }
 #map-table th:nth-child(2) button.sort-heading { justify-content: flex-start; }
-.gap-definition { margin: 5px 0 2px; line-height: 1.4; }
-.gap-definition-units { font-size: 10.5px; line-height: 1.4; margin-bottom: 7px; }
+.gap-definition { margin: 10px 0 0; font-size: 11px; line-height: 1.45; }
+.gap-definition[hidden] { display: none; }
 
 tbody tr.selected > * {
   background: #e8efe5;
@@ -856,14 +856,13 @@ button.drill-button.secondary { width: auto; margin: 0; background: white; color
           <div class="meters" id="map-meters"></div>
           <div class="meter gap-meter" id="gap-meter">
             <div class="meter-head"><div class="meter-name">Income gap (pp)</div><strong class="meter-value" id="map-gap-value"></strong></div>
-            <p class="tiny gap-definition">Lower-income obesity rate − higher-income obesity rate</p>
-            <p class="tiny gap-definition-units">Under $15,000 vs. $75,000 or more · pp = percentage points</p>
             <div class="meter-track" id="gap-track"><div class="meter-fill" id="gap-fill"></div><div class="gap-zero"></div><div class="meter-tick" id="gap-tick"></div></div>
             <div class="gap-axis"><span id="gap-axis-low"></span><span>0</span><span id="gap-axis-high"></span></div>
             <p class="tiny gap-national-label" id="gap-national-label"></p>
           </div>
           <p class="tiny meter-key"><span><i class="key-bar"></i>State</span><span><i class="key-tick"></i>National estimate</span></p>
           <button id="county-open" class="drill-button" type="button">Explore counties</button>
+          <p class="tiny gap-definition" id="map-gap-definition">Income gap (percentage points) = obesity rate under $15,000 − rate at $75,000 or more.</p>
           
         </aside>
       </div>
@@ -1324,6 +1323,7 @@ function renderDetail(list) {
   const nationalGap = incomeGap(view.year, NATION);
   const pos = v => 50 + 50 * v / gapExtent;
   id("gap-meter").classList.toggle("current", view.metric === "gap");
+  id("map-gap-definition").hidden = view.metric === "gap";
   id("map-gap-value").textContent = gap === null ? "N/A" : signed(gap) + " pp";
   id("gap-axis-low").textContent = "−" + gapExtent;
   id("gap-axis-high").textContent = "+" + gapExtent;
