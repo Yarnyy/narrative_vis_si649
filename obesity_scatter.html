@@ -39,8 +39,6 @@ h1, h2, h3, p, figure { margin: 0; }
 select, button { font-family: var(--sans); }
 select { border: 1px solid #aab8ae; border-radius: 4px; color: var(--ink); background-color: #fffefa; padding: 6px 30px 6px 9px; font-size: 13px; min-height: 36px; max-width: 100%; cursor: pointer; }
 select:focus { outline: none; border-color: var(--teal); }
-.measure-note { flex: 1 1 100%; color: var(--sub); font-size: 12.5px; line-height: 1.45; }
-.measure-note b { color: var(--ink); font-weight: 650; }
 
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .tile { min-width: 0; padding: 13px 18px 13px 26px; border-left: 1px solid var(--line); }
@@ -52,7 +50,8 @@ select:focus { outline: none; border-color: var(--teal); }
 .chart { min-width: 0; padding: 16px 18px 4px 26px; }
 .chart + .chart { border-left: 1px solid var(--line); padding-left: 22px; }
 .chart h3 { font: 650 16px/1.3 var(--sans); letter-spacing: -0.02em; margin-top: 3px; }
-.chart figcaption .tiny { margin-top: 2px; min-height: 36px; }
+.chart figcaption .tiny { margin-top: 2px; min-height: 72px; }
+@media (max-width: 900px) { .chart figcaption .tiny { min-height: 0; } }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; margin-top: 4px; }
 .grid line { stroke: #e3e9e1; }
 .grid .domain { display: none; }
@@ -65,7 +64,6 @@ select:focus { outline: none; border-color: var(--teal); }
 .dot { fill: var(--teal); fill-opacity: 0.58; stroke: #fffefa; stroke-width: 1; }
 .dot.hovered { fill-opacity: 0.95; stroke: var(--ink); stroke-width: 1.6; }
 .dot.selected { fill: var(--accent); fill-opacity: 1; stroke: #fffefa; stroke-width: 1.6; }
-.whiskers line { stroke: var(--accent); stroke-width: 1.6; opacity: 0.8; }
 .nation-mark { fill: var(--ink); stroke: #fffefa; stroke-width: 1.2; }
 .nation-label { fill: var(--ink); font: 700 11px var(--sans); paint-order: stroke fill; stroke: #fffefa; stroke-width: 3px; }
 .dot-label { fill: var(--ink); font: 700 12.5px var(--sans); paint-order: stroke fill; stroke: #fffefa; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
@@ -167,7 +165,6 @@ tbody tr.selected > * { background: #e8efe5; }
         <legend>Survey year</legend>
         <div class="year-buttons" id="sc-year"></div>
       </fieldset>
-      <p class="measure-note" id="sc-measure"></p>
     </div>
 
     <div class="tiles" role="group" aria-label="Summary for the selected behavior, year and income groups">
@@ -213,7 +210,7 @@ tbody tr.selected > * { background: #e8efe5; }
     </div>
     <p class="tiny chart-key">
       <span><i class="key-dot"></i>State</span>
-      <span><i class="key-dot selected"></i>Selected state, with 95% interval</span>
+      <span><i class="key-dot selected"></i>Selected state</span>
       <span><i class="key-diamond"></i>U.S. estimate</span>
       <span><i class="key-fit"></i>Least-squares line</span>
       <span><i class="key-zero"></i>No gap</span>
@@ -413,7 +410,6 @@ function makeChart(svgId, cfg) {
   const plot = svg.append("g").attr("clip-path", `url(#${clip})`);
   chart.zero = plot.append("g").attr("class", "zero-lines");
   chart.fitLine = plot.append("line").attr("class", "fit-line");
-  chart.whiskers = plot.append("g").attr("class", "whiskers");
   chart.dots = plot.append("g");
   chart.nation = plot.append("path").attr("class", "nation-mark").attr("d", d3.symbol(d3.symbolDiamond, 95)());
   chart.nationLabel = svg.append("text").attr("class", "nation-label").attr("aria-hidden", "true").text("U.S.");
@@ -534,20 +530,7 @@ function highlight(animate) {
     (animate && fadeMs ? labels.transition().duration(fadeMs) : labels)
       .attr("x", (d) => x(d[xk]) + 9).attr("y", (d) => y(d[yk]) - 9);
 
-    // 95% interval whiskers for the selected state.
-    const s = chart.plotted.find((d) => d.code === view.state);
-    let segments = [];
-    if (s && !chart.gap) {
-      if (Number.isFinite(s.bAll.lo)) segments.push([s.bAll.lo, s.y1, s.bAll.hi, s.y1]);
-      if (Number.isFinite(s.oAll.lo)) segments.push([s.x1, s.oAll.lo, s.x1, s.oAll.hi]);
-    } else if (s) {
-      const hb = gapHalfWidth(s.bLow, s.bHigh), ho = gapHalfWidth(s.oLow, s.oHigh);
-      if (hb != null) segments.push([s.x2 - hb, s.y2, s.x2 + hb, s.y2]);
-      if (ho != null) segments.push([s.x2, s.y2 - ho, s.x2, s.y2 + ho]);
-    }
-    const whiskers = chart.whiskers.selectAll("line").data(segments).join("line");
-    (animate && fadeMs ? whiskers.transition().duration(fadeMs) : whiskers)
-      .attr("x1", (d) => x(d[0])).attr("y1", (d) => y(d[1])).attr("x2", (d) => x(d[2])).attr("y2", (d) => y(d[3]));
+
   }
   d3.selectAll("#sc-all tbody tr").classed("selected", (d) => d.code === view.state);
 }
@@ -563,16 +546,10 @@ function setHover(code, event) {
 function renderText() {
   const m = measures.get(view.behavior), low = groupLabel(view.low), high = groupLabel(view.high);
   id("sc-sub").textContent = `${m.label} · ${view.year} · ${low} vs. ${high}`;
-  id("sc-measure").innerHTML = "";
-  const b = document.createElement("b");
-  b.textContent = "Measure: ";
-  id("sc-measure").append(b, document.createTextNode(
-    m.text + (m.kind === "risk" ? " Higher values mean a less healthy pattern." : " Higher values mean more physical activity.") +
-    ` Asked in ${m.years.length} of ${years.length} survey years; grey years were not asked.`));
   id("c1-title").textContent = `${m.label} vs. adult obesity`;
-  id("c1-help").textContent = "Each dot is a state. Do states where this behavior is more common also have more adults with obesity?";
+  id("c1-help").textContent = "Each dot represents a state. The horizontal axis shows how common the selected health behavior is among adults, and the vertical axis shows adult obesity prevalence.";
   id("c2-title").textContent = `Income gap: ${low} minus ${high}`;
-  id("c2-help").textContent = `Right of zero: the ${low} group reports more of the behavior. Above zero: it has more obesity.`;
+  id("c2-help").textContent = `Each dot represents a state. Both axes show percentage-point differences between the selected income groups. Right of zero means the behavior is more common in the ${low} group; above zero means obesity is more common in that group. Negative values mean higher prevalence in the ${high} group.`;
 }
 
 function renderTiles(list) {
