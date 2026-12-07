@@ -51,7 +51,8 @@ select:focus { outline: none; border-color: var(--teal); }
 .chart + .chart { border-left: 1px solid var(--line); padding-left: 22px; }
 .chart h3 { font: 650 16px/1.3 var(--sans); letter-spacing: -0.02em; margin-top: 3px; }
 .chart figcaption .tiny { margin-top: 2px; min-height: 54px; }
-@media (max-width: 900px) { .chart figcaption .tiny { min-height: 0; } }
+.chart figcaption .selection-note { min-height: 1.5em; color: var(--accent); font-weight: 650; }
+@media (max-width: 900px) { .chart figcaption .tiny:not(.selection-note) { min-height: 0; } }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; margin-top: 4px; }
 .grid line { stroke: #e3e9e1; }
 .grid .domain { display: none; }
@@ -196,6 +197,7 @@ tbody tr.selected > * { background: #e8efe5; }
           <span class="label">1 · Across states, all adults</span>
           <h3 id="c1-title"></h3>
           <p class="tiny" id="c1-help"></p>
+          <p class="tiny selection-note" id="sc-left-selection" aria-live="polite"></p>
         </figcaption>
         <svg id="sc-left" role="img"></svg>
       </figure>
@@ -204,6 +206,7 @@ tbody tr.selected > * { background: #e8efe5; }
           <span class="label">2 · Within states, between income groups</span>
           <h3 id="c2-title"></h3>
           <p class="tiny" id="c2-help"></p>
+          <p class="tiny selection-note" id="sc-right-selection" aria-live="polite"></p>
         </figcaption>
         <svg id="sc-right" role="img"></svg>
       </figure>
@@ -288,7 +291,6 @@ const roundedGap = (a, b) => Math.round((a - b) * 10) / 10;
 const stateName = (code) => statesByCode.get(code)?.name || code;
 const groupLabel = (key) => groupsByKey.get(key)?.label || key;
 const ordinal = (n) => { const t = n % 100; return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); };
-const fadeMs = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
 
 // ---------- View state ----------
 const view = {
@@ -405,7 +407,7 @@ function makeChart(svgId, cfg) {
     axisX: svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - M.bottom})`),
     axisY: svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left},0)`),
     corners: svg.append("g").attr("class", "corner-notes").attr("aria-hidden", "true"),
-    plotted: [], delaunay: null, ready: false,
+    plotted: [], selectionNote: id(svgId + "-selection"),
   };
   const plot = svg.append("g").attr("clip-path", `url(#${clip})`);
   chart.zero = plot.append("g").attr("class", "zero-lines");
@@ -421,14 +423,22 @@ function makeChart(svgId, cfg) {
   chart.empty = svg.append("text").attr("class", "empty-note").attr("text-anchor", "middle")
     .attr("x", M.left + innerW / 2).attr("y", M.top + innerH / 2);
 
-  // One transparent layer finds the nearest state, so small dots are easy to hover and click.
+  // Hit-test actual rendered circles, using the SVG coordinate system.
+  // A small tolerance makes dots clickable without selecting distant states.
   chart.hit = svg.append("rect").attr("class", "hit-area")
     .attr("x", M.left).attr("y", M.top).attr("width", innerW).attr("height", innerH);
   const nearest = (event) => {
-    if (!chart.delaunay) return null;
     const [mx, my] = d3.pointer(event, svg.node());
-    const d = chart.plotted[chart.delaunay.find(mx, my)];
-    return d && Math.hypot(chart.x(d[chart.xk]) - mx, chart.y(d[chart.yk]) - my) <= 22 ? d : null;
+    const padding = event.pointerType === "touch" ? 5 : 2;
+    let best = null, bestDistance = Infinity;
+    chart.dots.selectAll("circle").each(function(d) {
+      const distance = Math.hypot(+this.getAttribute("cx") - mx, +this.getAttribute("cy") - my);
+      if (distance <= +this.getAttribute("r") + padding && distance <= bestDistance) {
+        best = d;
+        bestDistance = distance;
+      }
+    });
+    return best;
   };
   chart.hit
     .on("pointermove", (event) => {
@@ -451,18 +461,17 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   const { x, y, xk, yk } = chart;
   x.domain(xDomain).nice();
   y.domain(yDomain).nice();
-  const t = chart.svg.transition().duration(chart.ready ? fadeMs : 0);
   const tick = chart.gap ? (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) : (v) => v + "%";
-  chart.axisX.transition(t).call(d3.axisBottom(x).ticks(6).tickFormat(tick).tickSizeOuter(0));
-  chart.axisY.transition(t).call(d3.axisLeft(y).ticks(6).tickFormat(tick).tickSizeOuter(0));
-  chart.gridX.transition(t).call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
-  chart.gridY.transition(t).call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(""));
+  chart.axisX.call(d3.axisBottom(x).ticks(6).tickFormat(tick).tickSizeOuter(0));
+  chart.axisY.call(d3.axisLeft(y).ticks(6).tickFormat(tick).tickSizeOuter(0));
+  chart.gridX.call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
+  chart.gridY.call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(""));
   chart.xTitle.text(xTitle);
   chart.yTitle.text(yTitle);
 
   // Zero lines and corner notes only belong on the gap chart.
   chart.zero.selectAll("line").data(chart.gap ? ["v", "h"] : []).join("line")
-    .transition(t)
+    
     .attr("x1", (d) => (d === "v" ? x(0) : M.left)).attr("x2", (d) => (d === "v" ? x(0) : W - M.right))
     .attr("y1", (d) => (d === "v" ? M.top : y(0))).attr("y2", (d) => (d === "v" ? H - M.bottom : y(0)));
   const notes = chart.gap ? [
@@ -475,14 +484,10 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   // States with both values get a dot.
   const plotted = list.filter((d) => d[xk] != null && d[yk] != null);
   chart.plotted = plotted;
-  chart.delaunay = plotted.length ? d3.Delaunay.from(plotted, (d) => x(d[xk]), (d) => y(d[yk])) : null;
-  chart.dots.selectAll("circle").data(plotted, (d) => d.code).join(
-    (enter) => enter.append("circle").attr("class", "dot")
-      .attr("cx", (d) => x(d[xk])).attr("cy", (d) => y(d[yk])).attr("r", 0)
-      .call((e) => e.transition(t).attr("r", radius)),
-    (update) => update.call((u) => u.transition(t).attr("cx", (d) => x(d[xk])).attr("cy", (d) => y(d[yk]))),
-    (exit) => exit.call((e) => e.transition(t).attr("r", 0).remove()),
-  );
+  // Update every mark synchronously, so coordinates, labels and hit targets agree.
+  chart.dots.selectAll("circle").data(plotted, (d) => d.code).join("circle")
+    .attr("class", "dot")
+    .attr("cx", (d) => x(d[xk])).attr("cy", (d) => y(d[yk])).attr("r", radius);
   chart.empty.text(plotted.length ? "" : "No states have both estimates for this year");
 
   // Least-squares line across states.
@@ -490,7 +495,7 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   chart.fitInfo = f;
   if (f.r != null) {
     const [x0, x1] = x.domain();
-    chart.fitLine.attr("display", null).transition(t)
+    chart.fitLine.attr("display", null)
       .attr("x1", x(x0)).attr("y1", y(f.intercept + f.slope * x0))
       .attr("x2", x(x1)).attr("y2", y(f.intercept + f.slope * x1));
   } else chart.fitLine.attr("display", "none");
@@ -500,25 +505,24 @@ function renderChart(chart, list, nation, xDomain, yDomain, xTitle, yTitle) {
   chart.nation.attr("display", hasNation ? null : "none");
   chart.nationLabel.attr("display", hasNation ? null : "none");
   if (hasNation) {
-    chart.nation.transition(t).attr("transform", `translate(${x(nation[xk])},${y(nation[yk])})`);
-    chart.nationLabel.transition(t).attr("x", x(nation[xk]) + 8).attr("y", y(nation[yk]) + 15);
+    chart.nation.attr("transform", `translate(${x(nation[xk])},${y(nation[yk])})`);
+    chart.nationLabel.attr("x", x(nation[xk]) + 8).attr("y", y(nation[yk]) + 15);
   }
   chart.svg.attr("aria-label", chart.gap
     ? `Scatterplot of ${plotted.length} states: gap in ${behaviorLabel().toLowerCase()} against gap in obesity, ${groupLabel(view.low)} minus ${groupLabel(view.high)}, ${view.year}. ${rText(f.r)}. Use Find a state or the table for exact values.`
     : `Scatterplot of ${plotted.length} states: ${behaviorLabel().toLowerCase()} against adult obesity, all adults, ${view.year}. ${rText(f.r)}. Use Find a state or the table for exact values.`);
-  chart.ready = true;
 }
 
 function radius(d) { return d.code === view.state ? 7 : d.code === view.hover ? 6.5 : 4.8; }
 
 // Hover and selection are linked: the same state lights up in both charts.
-function highlight(animate) {
+function highlight() {
   for (const chart of charts) {
     const { x, y, xk, yk } = chart;
     const dots = chart.dots.selectAll("circle")
       .classed("selected", (d) => d.code === view.state)
       .classed("hovered", (d) => d.code === view.hover && d.code !== view.state);
-    (animate && fadeMs ? dots.transition().duration(fadeMs) : dots).attr("r", radius);
+    dots.attr("r", radius);
     dots.filter((d) => d.code === view.hover).raise();
     dots.filter((d) => d.code === view.state).raise();
 
@@ -527,8 +531,19 @@ function highlight(animate) {
     const labels = chart.labels.selectAll("text").data(focus, (d) => d.code).join("text")
       .attr("class", (d) => "dot-label" + (d.code === view.state ? " selected" : ""))
       .text((d) => d.code);
-    (animate && fadeMs ? labels.transition().duration(fadeMs) : labels)
-      .attr("x", (d) => x(d[xk]) + 9).attr("y", (d) => y(d[yk]) - 9);
+    const selectedPoint = focus.find(d => d.code === view.state);
+    const closeToSelected = d => selectedPoint && d.code !== view.state &&
+      Math.abs(x(d[xk]) - x(selectedPoint[xk])) < 35 &&
+      Math.abs(y(d[yk]) - y(selectedPoint[yk])) < 28;
+    const placeLeft = d => x(d[xk]) > W - M.right - 28 ||
+      (closeToSelected(d) && x(d[xk]) >= M.left + 28 && x(selectedPoint[xk]) <= W - M.right - 28);
+    labels
+      .attr("text-anchor", d => placeLeft(d) ? "end" : "start")
+      .attr("x", d => x(d[xk]) + (placeLeft(d) ? -1 : 1) * (radius(d) + 3))
+      .attr("y", d => y(d[yk]) + (y(d[yk]) < M.top + 15 ? 15 : -5));
+    chart.selectionNote.textContent = view.state && !selectedPoint
+      ? stateName(view.state) + ": data unavailable for this chart."
+      : "";
 
 
   }
@@ -538,7 +553,7 @@ function highlight(animate) {
 function setHover(code, event) {
   if (code === view.hover) { if (code && event) positionTip(event); return; }
   view.hover = code;
-  highlight(false);
+  highlight();
   if (code && event) showTip(event, tipFor(code)); else hideTip();
 }
 
@@ -700,11 +715,13 @@ function selectState(code) {
   const list = pointsFor(view.year);
   renderDetails(list);
   renderControls();
-  highlight(false);
+  highlight();
 }
 
 // ---------- One render for everything ----------
 function render() {
+  view.hover = null;
+  hideTip();
   const list = pointsFor(view.year);
   const nation = point(view.year, NATION);
   const b = behaviorLabel(), low = groupLabel(view.low), high = groupLabel(view.high);
@@ -717,7 +734,7 @@ function render() {
   renderDetails(list);
   renderTable(list);
   renderControls();
-  highlight(true);
+  highlight();
   if (view.hover && !id("tooltip").hidden) fillTip(tipFor(view.hover));
 }
 
