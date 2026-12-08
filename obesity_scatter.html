@@ -693,13 +693,19 @@ function renderDetails(list) {
     th.text(r.measure);
     th.append("span").attr("class", "small").text(r.place);
   });
-  tr.selectAll("td").each(function (r, i) {
+  // Rebind every cell to the current row on each render. Existing cells
+  // otherwise retain the row datum from the first render, even when the
+  // parent row has updated after a year, behavior, income or state change.
+  tr.selectAll("td").data(r => [
+    { estimate: r.all }, { estimate: r.lo }, { estimate: r.hi },
+    { gap: r.gap, hw: r.hw }
+  ]).each(function (d, i) {
     const td = d3.select(this);
     if (i < 3) {
-      const est = [r.all, r.lo, r.hi][i];
+      const est = d.estimate;
       cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI: " + ciText(est), nText(est)]);
     } else {
-      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["Approx. 95% CI: ±" + one(r.hw) + " pp"] : []);
+      cell(td, pts(d.gap), d.gap != null && d.hw != null ? ["Approx. 95% CI: ±" + one(d.hw) + " pp"] : []);
     }
   });
 }
