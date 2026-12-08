@@ -119,7 +119,7 @@
       // Title: the state name is a link that selects it on the map.
       panel.append("div").attr("class", "ac-head").html(
         `<a href="#fig-map" data-map-state="${code}" data-map-year="${year}">${NAMES[code]}</a>` +
-        `<span>All adults ${fmt(all.value)}% · gap <b>${signed(gap)} pts</b></span>`);
+        `<span>All adults ${fmt(all.value)}% · gap <b>${signed(gap)} pp</b></span>`);
       const svg = panel.append("svg").attr("viewBox", `0 0 ${panelW} ${panelH}`).attr("role", "img")
         .attr("aria-label", `${NAMES[code]}, ${year}: ${fmt(lo.value)}% of adults under $15,000 and ${fmt(hi.value)}% of adults at $75,000 or more have obesity, a gap of ${signed(gap)} points.`);
 
@@ -170,7 +170,7 @@
     const y = d3.scaleLinear([20, 40], [height - m.bottom, m.top]);
 
     const svg = root.append("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("role", "img")
-      .attr("aria-label", "National adult obesity by household income, 2011 to 2025. The gap between adults under $15,000 and adults at $75,000 or more narrowed from 9.5 points in 2011 to 2.8 points in 2025, with a sharp drop in 2021 when CDC revised the survey's income question.");
+      .attr("aria-label", "National adult obesity by household income, 2011 to 2025. The gap between adults under $15,000 and adults at $75,000 or more narrowed from 9.5 points in 2011 to 2.8 points in 2025, with a sharp drop in 2021 coinciding with a revision to the survey's income question.");
     svg.append("g").attr("class", "ac-grid").attr("transform", `translate(${m.left},0)`)
       .call(d3.axisLeft(y).ticks(4).tickSize(-(width - m.left - m.right)).tickFormat(d => d + "%"));
     svg.append("g").attr("class", "ac-axis").attr("transform", `translate(0,${height - m.bottom})`)
@@ -200,7 +200,7 @@
       const anchor = year === 2025 ? "end" : year === 2020 ? "end" : "start";
       const dx = year === 2025 || year === 2020 ? -6 : 6;
       svg.append("text").attr("class", "ac-gaplabel").attr("x", x(year) + dx).attr("y", (y(d.lo) + y(d.hi)) / 2).attr("dy", "0.35em")
-        .attr("text-anchor", anchor).text(fmt(d.lo - d.hi) + (narrow ? "" : " pts"));
+        .attr("text-anchor", anchor).text(fmt(d.lo - d.hi) + (narrow ? "" : " pp"));
     }
 
     // Direct labels instead of a legend.
@@ -218,7 +218,7 @@
         if (!d) return;
         rule.attr("x1", x(year)).attr("x2", x(year)).style("opacity", 1);
         const n = get(year, "US", HIGH)?.n;
-        showTip(event, `<b>${year}</b><span style="color:${COLOR[LOW]}">Under $15,000: ${fmt(d.lo)}%</span><br><span style="color:${COLOR[HIGH]}">$75,000 or more: ${fmt(d.hi)}%</span><br>Gap: ${fmt(d.lo - d.hi)} pts<br><small>$75,000+ respondents: ${d3.format(",")(n)}</small>`);
+        showTip(event, `<b>${year}</b><span style="color:${COLOR[LOW]}">Under $15,000: ${fmt(d.lo)}%</span><br><span style="color:${COLOR[HIGH]}">$75,000 or more: ${fmt(d.hi)}%</span><br>Gap: ${fmt(d.lo - d.hi)} pp<br><small>$75,000+ respondents: ${d3.format(",")(n)}</small>`);
       })
       .on("pointerleave", () => { rule.style("opacity", 0); hideTip(); });
   }

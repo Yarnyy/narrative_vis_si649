@@ -252,8 +252,6 @@ tbody tr.selected > * { background: #e8efe5; }
   </section>
 
   <footer class="methods">
-    <div class="sources"><a target="_blank" rel="noopener noreferrer" href="https://catalog.data.gov/dataset/nutrition-physical-activity-and-obesity-behavioral-risk-factor-surveillance-system">CDC survey data</a></div>
-    <p class="tiny methods-note">These charts compare states, not individuals, and do not establish causation.</p>
   </footer>
 </main>
 <div id="tooltip" class="tip" role="tooltip" hidden><b id="tip-title"></b><div class="tip-rows" id="tip-rows"></div><small id="tip-note"></small></div>
@@ -693,13 +691,19 @@ function renderDetails(list) {
     th.text(r.measure);
     th.append("span").attr("class", "small").text(r.place);
   });
-  tr.selectAll("td").each(function (r, i) {
+  // Rebind every cell to the current row on each render. Existing cells
+  // otherwise retain the row datum from the first render, even when the
+  // parent row has updated after a year, behavior, income or state change.
+  tr.selectAll("td").data(r => [
+    { estimate: r.all }, { estimate: r.lo }, { estimate: r.hi },
+    { gap: r.gap, hw: r.hw }
+  ]).each(function (d, i) {
     const td = d3.select(this);
     if (i < 3) {
-      const est = [r.all, r.lo, r.hi][i];
+      const est = d.estimate;
       cell(td, ok(est) ? pct(est.value) : "N/A", [ciText(est) && "95% CI: " + ciText(est), nText(est)]);
     } else {
-      cell(td, pts(r.gap), r.gap != null && r.hw != null ? ["Approx. 95% CI: ±" + one(r.hw) + " pp"] : []);
+      cell(td, pts(d.gap), d.gap != null && d.hw != null ? ["Approx. 95% CI: ±" + one(d.hw) + " pp"] : []);
     }
   });
 }

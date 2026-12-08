@@ -299,10 +299,10 @@ rows.filter(d=> d.obesity != null)
 rows.filter(d=> d.obesity == null)
     .append('text')
     .attr('class', 'small-label')
-    .attr('x', d=> x(d.foodInsecurity) + 10)
+    .attr('x', width + 12)
     .attr('y', rowHeight/2)
     .attr('dy','0.35em')
-    .text('no 2024 obesity data');
+    .text('No 2024 obesity data');
 
 // Callout from the sketch: D.C. is the outlier that supports the food-access story
 
@@ -498,6 +498,6 @@ d3.select('#caption').html(
     `In the <b>highest-poverty third</b> of states, an average of <b>${high.avgFood.toFixed(1)}%</b> of households are food insecure and ` +
     `<b>${high.avgObesity.toFixed(1)}%</b> of adults have obesity. In the <b>lowest-poverty third</b>, those averages fall to ` +
     `<b>${low.avgFood.toFixed(1)}%</b> and <b>${low.avgObesity.toFixed(1)}%</b>. ` +
-    `The District of Columbia is the exception: high poverty, but low food insecurity and low obesity, which fits the idea that food access, not income alone, is the link.`
+    `The District of Columbia illustrates an exception, with relatively high poverty but low food insecurity and obesity.`
 );
 
