@@ -2,24 +2,21 @@
 const num=v=>v==null||String(v).trim()===""?null:Number(v);
 const valid=v=>Number.isFinite(v)&&v>=0;
 const fips=v=>String(v??"").trim().padStart(5,"0");
-async function layer(path,fields){
- const base="https://gisportal.ers.usda.gov/server/rest/services/Hosted/"+path+"/query",out=[];
- for(let offset=0;;offset+=1000){
-  const params=new URLSearchParams({where:"1=1",outFields:fields,returnGeometry:"false",orderByFields:"objectid",resultOffset:String(offset),resultRecordCount:"1000",f:"json"});
-  const r=await fetch(base+"?"+params,{signal:AbortSignal.timeout(25000)});
-  if(!r.ok)throw Error("USDA HTTP "+r.status);
-  const j=await r.json();if(j.error||!Array.isArray(j.features))throw Error(j.error?.message||"Invalid USDA response");
-  out.push(...j.features.map(f=>f.attributes));
-  if(!j.exceededTransferLimit&&j.features.length<1000)break;
-  if(!j.features.length||offset>10000)throw Error("USDA pagination failed");
- }return out;
-}
-// Always use the same USDA release and measurement year; no alternate dataset.
+// The snapshot is extracted from the official 2025 USDA Atlas download.
+// Resolve relative to this module so GitHub Pages subpaths work too.
 export async function loadRetailers(){
- const [stores,restaurants]=await Promise.all([layer("Stores25/FeatureServer/2","geoid,groc20,convs20"),layer("Restaurants25_FastFood/FeatureServer/3","geoid,ffr20")]);
- const fast=new Map(restaurants.map(r=>[fips(r.geoid),num(r.ffr20)]));
- const counts=new Map(stores.map(r=>[fips(r.geoid),{grocery:num(r.groc20),convenience:num(r.convs20),fast:fast.get(fips(r.geoid))}]));
- if(![...counts.values()].some(r=>valid(r.fast)&&valid(r.convenience)&&valid(r.grocery)&&r.grocery>0))throw Error("No usable USDA retailer records");
+ const url=new URL("./data/usda-retailers-2020.csv",import.meta.url);
+ const r=await fetch(url);
+ if(!r.ok)throw Error("Local retailer CSV unavailable (HTTP "+r.status+"). Generate it with python3 scripts/import_usda_retailers.py.");
+ const lines=(await r.text()).trim().split(/\r?\n/);
+ if(lines.shift()!=="fips,grocery,convenience,fast")throw Error("Invalid retailer CSV header");
+ const counts=new Map();
+ for(const line of lines){
+  const [id,grocery,convenience,fast,...extra]=line.split(",");
+  if(!/^\d{5}$/.test(id)||extra.length||fast===undefined||counts.has(id))throw Error("Invalid or duplicate retailer record: "+id);
+  counts.set(id,{grocery:num(grocery),convenience:num(convenience),fast:num(fast)});
+ }
+ if(counts.size<3000||![...counts.values()].some(r=>valid(r.fast)&&valid(r.convenience)&&valid(r.grocery)&&r.grocery>0))throw Error("Incomplete USDA retailer snapshot");
  return {counts,year:2020,source:"USDA Food Environment Atlas (2025 release)"};
 }
 // Use complete county records only, never interpret missing/suppressed counts as zero.

@@ -4,11 +4,15 @@ Both the ranked state chart and the standalone experimental county scatterplot u
 
 ## Retailer data
 
-The shared loader, food-swamp-data.js, reads the USDA ArcGIS REST services:
-- Stores25, FeatureServer layer 2: GEOID, groc20 (grocery stores), convs20 (convenience stores).
-- Restaurants25_FastFood, FeatureServer layer 3: GEOID, ffr20 (fast-food restaurants).
+The shared loader reads `data/usda-retailers-2020.csv` from the repository, with no browser requests to USDA. The CSV is generated from the July 30, 2025 Food Environment Atlas archive, using `GROC20`, `CONVS20`, and `FFR20`. The food swamp index is (fast-food restaurants + convenience stores) / grocery stores, following the traditional Retail Food Environment Index (Cooksey-Stowers et al., 2017). Both charts use the same release and year, without a Census fallback.
 
-The food swamp index is (fast-food restaurants + convenience stores) / grocery stores, following the traditional Retail Food Environment Index (Cooksey-Stowers et al., 2017). Both charts use the same release and year, without any Census retailer fallback. If the USDA service is unavailable, the chart shows an error and offers a retry. The data are fetched live from that release, not an immutable local snapshot.
+To generate the local snapshot, run from the repository root:
+
+```sh
+python3 scripts/import_usda_retailers.py
+```
+
+If the download fails, obtain the July 2025 CSV ZIP from the [official USDA download page](https://www.ers.usda.gov/data-products/food-environment-atlas/data-access-and-documentation-downloads) and run `python3 scripts/import_usda_retailers.py /path/to/download.zip`. The script also accepts an extracted StateAndCountyData.csv. Commit the generated CSV before deploying. The snapshot must be present for either chart to load. Negative/suppressed values are stored as empty fields, not zero. The original state aggregation remains unchanged.
 
 ## Ranked state comparison
 

@@ -22,7 +22,7 @@ async function load(){
  $("swamp-status").textContent="";$("swamp-status").hidden=true;
  if(!$("swamp-view").hidden)render();
  publishRows();
- }catch(e){rows=null;$("swamp-status").hidden=false;$("swamp-status").classList.add("error");$("swamp-status").textContent="USDA retailer data could not load. Please retry the USDA connection. "+e.message;$("swamp-retry").hidden=false;}
+ }catch(e){rows=null;$("swamp-status").hidden=false;$("swamp-status").classList.add("error");$("swamp-status").textContent="Local USDA retailer data could not load. Check that the retailer CSV is present. "+e.message;$("swamp-retry").hidden=false;}
  finally{loading=false;}
 }
 // Keep the SVG and keyed rows alive while sorting, as in the original chart.
